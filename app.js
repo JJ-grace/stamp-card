@@ -284,10 +284,15 @@ function paint(k){
     `<svg viewBox="0 0 100 100" style="left:${x}%;top:${y}%;transform:rotate(${r}deg)"><use href="#f-${k?f.id:FRUITS[i].id}"/></svg>`).join('');
 }
 const heroSVG=`<svg class="hero" viewBox="0 0 290 208" aria-hidden="true"><g transform="rotate(-5 145 120)"><rect x="22" y="66" width="246" height="116" rx="20" fill="#fff"/><rect x="22" y="66" width="246" height="116" rx="20" fill="none" stroke="var(--deep)" stroke-width="4"/>${put('s-star',64,104,52,-8)}${put('s-paw',118,104,50,10)}<circle cx="172" cy="104" r="23" fill="none" stroke="var(--deep)" stroke-width="3" stroke-dasharray="6 6"/>${put('g-ice',228,124,66,5)}${put('s-heart',64,152,42,9)}<circle cx="118" cy="152" r="17" fill="none" stroke="var(--deep)" stroke-width="3" stroke-dasharray="6 6" opacity=".6"/><circle cx="172" cy="152" r="17" fill="none" stroke="var(--deep)" stroke-width="3" stroke-dasharray="6 6" opacity=".6"/></g></svg>`;
-let shown='',dirty=false;
+let shown='',dirty=false,down=false,seenSig='';
+// 畫面跟資料一樣就不重畫；手指還按著也先不重畫，免得按鈕被換掉、那一下白按
+const sig=()=>JSON.stringify(S,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:1)):v);
+addEventListener('pointerdown',()=>{down=true},true);
+for(const n of ['pointerup','pointercancel'])addEventListener(n,()=>setTimeout(()=>{down=false;if(dirty)refresh()},60),true);
 function refresh(){ // 別支手機的變動：動畫播完再畫，正在打字就不動抽屜
-  if(acting){dirty=true;return}
+  if(acting||down){dirty=true;return}
   dirty=false;
+  if(!denied&&sig()===seenSig)return warn();
   if(!$('party').hidden&&!full(S.kids[partyKid]||{})){unparty();toast('已經在另一支手機兌換了')}
   draw();
   if(ui.sheet&&!denied&&!$('sheet').contains(document.activeElement?.matches('input')?document.activeElement:null)){
@@ -301,7 +306,7 @@ function draw(hide){
   if(!KEY)return door('集章卡','請用家人傳給你的連結打開。');
   if(denied)return door('連結不對','這個連結打不開集章卡，請家人再傳一次完整的連結。');
   const kids=alive('kids'),k=kid(),app=$('app');
-  paint(k);
+  seenSig=sig();paint(k);
   if(!ready&&!kids.length){if(net)door('連不上網路','會自動再試，也可以先看看手機的網路。');return}
   if(!k){
     app.innerHTML=`<div id="warn" hidden></div><div class="empty">${heroSVG}<h1>集章卡</h1><p>先加一個小朋友，再開第一張卡。</p><button class="big" style="flex:none" data-do="kid">新增小朋友</button></div>`;
