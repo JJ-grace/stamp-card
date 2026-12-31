@@ -567,7 +567,7 @@ const SHEETS={
   reward(d){return[d.id?'修改獎品':'新增獎品',`<h3>選一個圖</h3>${gifts(d)}<p class="note">${d.id?'已經開好的卡不會跟著變。':'加到清單後，開新卡時就能選。'}</p>${d.id?delRow(S.rewards[d.id].name,'reward',d.id):''}`,d.id?'存好':d.icon?'新增':'先選圖',d.icon?pic('g-'+d.icon):'',!d.icon]},
   set(){
     const c=codeOf(KEY),n=alive('rewards').length;
-    return['設定',`<h3>家庭碼${c?'<small>有這組碼就能蓋章，只給家人</small>':''}</h3>${c?`<div class="code"><span>${showCode(c)}</span></div><button type="button" class="big" style="width:100%" data-do="copy" data-id="${c}">複製家庭碼和網址</button>`:'<p>你家還沒有家庭碼，請跟做這個網站的人說一聲。</p>'}
+    return['設定',`<h3>家庭碼${c?'<small>傳給家人，就能一起蓋章</small>':''}</h3>${c?`<div class="code"><span>${showCode(c)}</span></div><button type="button" class="big" style="width:100%" data-do="copy" data-id="${c}">複製家庭碼和網址</button>`:'<p>你家還沒有家庭碼，請跟做這個網站的人說一聲。</p>'}
     <h3>小朋友</h3>${alive('kids').map(k=>line('kid',k.id,pic('f-'+k.fruit),k.name)).join('')}${addRow('kid','新增小朋友')}
     <div class="gap"></div>${line('rewards','','','獎品清單',n?n+' 個':'還沒有')}
     <button type="button" class="row" role="switch" aria-checked="${ui.sound}" data-do="sound"><span>聲音</span><i class="sw"></i></button>
