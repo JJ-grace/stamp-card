@@ -581,7 +581,7 @@ const SHEETS={
     const c=codeOf(KEY);
     return['你家的家庭碼',`${codeBox(c)}<button type="button" class="big" style="width:100%" data-do="copy" data-id="${c}">複製家庭碼和網址</button>
     <p style="margin-top:14px">先傳給自己留著。換手機、清掉瀏覽器資料時要靠它回來，弄丟了沒有人找得回來。</p>
-    <p class="note">會連做法一起複製，貼給家人，照著做就是同一張卡。有碼就能蓋章，所以只給家人。</p>
+    <p class="note">傳給家人，就能一起蓋章。做法會一起複製，照著做就好。</p>
     <p class="note">之後按右上角的「設定」，也看得到這組碼。</p>`,'留好了，開始用',''];
   },
 };
