@@ -50,7 +50,7 @@ const GIFTS=[
 const UI={
  plus:'<path d="M50 18v64M18 50h64" stroke="currentColor" stroke-width="13" stroke-linecap="round"/>',
  x:'<path d="M24 24l52 52M76 24 24 76" stroke="currentColor" stroke-width="12" stroke-linecap="round"/>',
- gear:`<g fill="currentColor">${[0,45,90,135].map(a=>`<rect x="41" y="6" width="18" height="88" rx="6" transform="rotate(${a} 50 50)"/>`).join('')}<circle cx="50" cy="50" r="32"/></g><circle cx="50" cy="50" r="14" fill="var(--bg)"/>`,
+ gear:`<g fill="currentColor">${[0,45,90,135].map(a=>`<rect x="41" y="6" width="18" height="88" rx="6" transform="rotate(${a} 50 50)"/>`).join('')}<circle cx="50" cy="50" r="32"/></g><circle cx="50" cy="50" r="14" fill="var(--deep)"/>`,
  lock:'<rect x="16" y="42" width="68" height="50" rx="12" fill="currentColor"/><path d="M30 46V32a20 20 0 0 1 40 0v14" fill="none" stroke="currentColor" stroke-width="12"/>',
  peel:'<circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" stroke-width="10" stroke-dasharray="16 10"/><path d="M32 50h36" stroke="currentColor" stroke-width="12" stroke-linecap="round"/>',
 };
@@ -346,7 +346,7 @@ function draw(hide){
   const c=k.card,isFull=full(k),n=c?.stamps.length;
   let pat=ui.pat[k.id];if(!ST[pat]||!isOpen(k,pat))pat=ui.pat[k.id]='star';
   const sx=$('tray')?.scrollLeft||0,tx=$('tabs')?.scrollLeft||0;
-  app.innerHTML=`<div id="top"><div id="tabs">${kids.map(x=>`<button class="tab" data-do="pick" data-id="${x.id}" aria-pressed="${x===k}" aria-label="${esc(x.name)}">${pic('f-'+x.fruit)}<span>${esc(x.name)}</span></button>`).join('')}<button class="round" data-do="kid" aria-label="新增小朋友">${ico('plus')}</button></div><button class="round" data-do="set" aria-label="家長設定">${ico('gear')}</button></div>
+  app.innerHTML=`<div id="top"><div id="tabs">${kids.map(x=>`<button class="tab" data-do="pick" data-id="${x.id}" aria-pressed="${x===k}" aria-label="${esc(x.name)}">${pic('f-'+x.fruit)}<span>${esc(x.name)}</span></button>`).join('')}</div><button id="set" data-do="set">${ico('gear').replace('<svg','<svg width="24" height="24"')}設定</button></div>
   <div id="warn" hidden></div>
   <div id="paper">${c?`<div id="goal"><p>${esc(prizeName(c.reward))}</p><b>${isFull?'集滿了！':`還差 ${c.size-n} 個`}</b><button id="edit" data-do="card">改卡片</button></div><div id="board">${board(k,hide)}</div>`
    :`<div class="empty">${heroSVG}<p>選好格數和獎品，就可以開始集章。</p><button class="big" style="flex:none" data-do="card" ${ready?'':'disabled'}>開新卡</button></div>`}</div>
@@ -473,6 +473,7 @@ const SHEETS={
     const row=(ref,name,act,id)=>`<div class="row">${pic(ref)}<span>${esc(name)}</span><button type="button" class="link" data-do="${act}" data-id="${id}">改</button><button type="button" class="link" data-do="del-${act}" data-id="${id}">刪除</button></div>`;
     const rs=alive('rewards');
     return['家長設定',`<h3>小朋友</h3>${alive('kids').map(k=>row('f-'+k.fruit,k.name,'kid',k.id)).join('')}
+    <button type="button" class="big alt" style="width:100%;margin-top:12px" data-do="kid">${ico('plus')}新增小朋友</button>
     <h3>獎品清單<small>每個小朋友共用</small></h3>${rs.map(r=>row('g-'+r.icon,r.name,'reward',r.id)).join('')||'<p>開卡時加的獎品會出現在這裡。</p>'}
     <h3>聲音</h3><div class="row"><span>${ui.sound?'開著':'關掉了'}</span><button type="button" class="link" data-do="sound">${ui.sound?'關掉':'打開'}</button></div><p class="note">開著卻沒聲音，看看手機是不是靜音。</p>
     <h3>家人一起用</h3><button type="button" class="big" style="width:100%" data-do="share">傳連結給家人</button>
@@ -486,7 +487,7 @@ const SHEETS={
     <h3>1. 傳給自己和家人</h3><button type="button" class="big" style="width:100%" data-do="share">傳我家的連結</button>
     <p class="note">拿到的人不用登入就能看、能蓋章，所以只傳給自己家的人。</p>
     <h3>2. 放到手機桌面</h3><p>在瀏覽器按分享，選「加入主畫面」。之後從桌面打開，就是你家的卡。</p>
-    <p class="note">之後在右上角的齒輪裡，也能再傳一次連結。</p>`,'留好了，開始用',''];
+    <p class="note">之後按右上角的「設定」，也能再傳一次連結。</p>`,'留好了，開始用',''];
   },
 };
 function drawSheet(first){
