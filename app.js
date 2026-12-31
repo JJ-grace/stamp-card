@@ -52,6 +52,8 @@ const UI={
  plus:'<path d="M50 18v64M18 50h64" stroke="currentColor" stroke-width="13" stroke-linecap="round"/>',
  x:'<path d="M24 24l52 52M76 24 24 76" stroke="currentColor" stroke-width="12" stroke-linecap="round"/>',
  gear:`<g fill="currentColor">${[0,45,90,135].map(a=>`<rect x="41" y="6" width="18" height="88" rx="6" transform="rotate(${a} 50 50)"/>`).join('')}<circle cx="50" cy="50" r="32"/></g><circle cx="50" cy="50" r="14" fill="var(--deep)"/>`,
+ more:'<path d="M36 18 68 50 36 82" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>',
+ back:'<path d="M64 18 32 50 64 82" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>',
  lock:'<rect x="16" y="42" width="68" height="50" rx="12" fill="currentColor"/><path d="M30 46V32a20 20 0 0 1 40 0v14" fill="none" stroke="currentColor" stroke-width="12"/>',
  peel:'<circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" stroke-width="10" stroke-dasharray="16 10"/><path d="M32 50h36" stroke="currentColor" stroke-width="12" stroke-linecap="round"/>',
 };
@@ -472,48 +474,58 @@ function openSheet(name,id){
     ui.draft=e?{id,fruit:e.fruit,name:e.name}:{fruit:(FRUITS.find(f=>!used.includes(f.id))||FRUITS[0]).id,name:''};
   }
   if(name==='card'){
-    const c=k.card,list=alive('rewards');let pick=null;
-    if(c)pick=c.reward.t==='s'?{t:'s',id:c.reward.id}:{t:'r',id:list.find(r=>r.name===c.reward.name&&r.icon===c.reward.icon)?.id||'now'};
-    else if(!list.length)pick={t:'new'};
-    ui.draft={kid:k.id,card:c?.id||null,size:c?.size||10,pick,icon:'ice',name:GI.ice.name};
+    const c=k.card,list=alive('rewards'),picks={r:null,s:null}; // 獎品和新的章圖案各記各的，看得到的那一頁才算數
+    if(c?.reward.t==='s')picks.s={t:'s',id:c.reward.id};
+    else if(c)picks.r={t:'r',id:list.find(r=>r.name===c.reward.name&&r.icon===c.reward.icon)?.id||'now'};
+    if(!list.length)picks.r||={t:'new'};
+    ui.draft={kid:k.id,card:c?.id||null,size:c?.size||10,tab:c?.reward.t==='s'?'s':'r',picks,icon:'ice',name:GI.ice.name};
   }
   if(name==='reward'){const r=S.rewards[id];ui.draft={id,icon:r.icon,name:r.name}}
+  if(name==='del')ui.draft={col:id.col,id:id.id,from:ui.sheet,was:ui.draft};
   ui.sheet=name;drawSheet(true);
 }
+const LIST=['set','rewards','more'];                                  // 沒有東西要存的畫面：點外面就關
+const UP={rewards:'set',more:'set',reward:'rewards',kid:'set'};       // 左上角的箭頭回哪裡
+function goBack(){const d=ui.draft;if(ui.sheet!=='del')return openSheet(UP[ui.sheet]);ui.sheet=d.from;ui.draft=d.was;drawSheet(true)} // 不刪：改到一半的字還在
 function closeSheet(){ui.sheet=ui.draft=null;$('sheet').hidden=true;$('sheet').innerHTML='';$('app').inert=false}
 const press=on=>`aria-pressed="${!!on}"`;
 const gifts=d=>`<div class="tiles">${GIFTS.map(g=>`<button type="button" class="tile" data-do="gift" data-id="${g.id}" ${press(g.id===d.icon)}>${pic('g-'+g.id)}${g.name}</button>`).join('')}</div><label for="rname">獎品名字</label><input id="rname" data-f="name" maxlength="14" value="${esc(d.name)}" autocomplete="off" enterkeyhint="done">`;
+const line=(act,id,icon,text,sub='')=>`<button type="button" class="row" data-do="${act}" data-id="${id}">${icon}<span>${esc(text)}</span>${sub?`<small>${sub}</small>`:''}${act==='kid'&&!id?'':ico('more').replace('<svg','<svg class="go"')}</button>`;
+const delRow=(name,what,id)=>`<button type="button" class="row del" data-do="del-${what}" data-id="${id}"><span>刪除${esc(name)}</span>${ico('more').replace('<svg','<svg class="go"')}</button>`;
 const SHEETS={
   kid(d){
     const used=alive('kids').filter(x=>x.id!==d.id).map(x=>x.fruit),left=FRUITS.some(f=>!used.includes(f.id));
     return[d.id?'改小朋友':'新增小朋友',`<h3>選一個水果</h3><div class="tiles">${FRUITS.map(f=>`<button type="button" class="tile" style="background:${f.bg}" data-do="fruit" data-id="${f.id}" ${press(f.id===d.fruit)} ${left&&used.includes(f.id)?'disabled':''}>${pic('f-'+f.id)}${f.name}</button>`).join('')}</div>
-    <label for="kname">小名或代號，不填就叫水果的名字</label><input id="kname" data-f="name" maxlength="10" value="${esc(d.name)}" placeholder="${FR[d.fruit].name}" autocomplete="off" enterkeyhint="done">`,d.id?'存好':'加進來',pic('f-'+d.fruit)];
+    <label for="kname">小名或代號，不填就叫水果的名字</label><input id="kname" data-f="name" maxlength="10" value="${esc(d.name)}" placeholder="${FR[d.fruit].name}" autocomplete="off" enterkeyhint="done">${d.id?delRow(S.kids[d.id].name,'kid',d.id):''}`,d.id?'存好':'加進來',pic('f-'+d.fruit)];
   },
   card(d){
-    const k=S.kids[d.kid],c=k.card,n=c?.stamps.length||0,locked=STAMPS.filter(s=>!isOpen(k,s.id)),p=d.pick||{};
-    const list=alive('rewards').map(r=>({...r}));if(p.id==='now'||(c?.reward.t==='r'&&!list.some(r=>r.name===c.reward.name&&r.icon===c.reward.icon)))list.unshift({id:'now',...c.reward});
-    return[c?'改這張卡':'開新卡',`<h3>幾格${n?`<small>已經蓋 ${n} 個，格數不能比這個少</small>`:''}</h3><div class="sizes">${SIZES.map(s=>`<button type="button" class="tile" data-do="size" data-id="${s}" ${press(s===d.size)} ${s<n?'disabled':''}><i style="grid-template-columns:repeat(${s/5>4?6:5},auto)">${'<b></b>'.repeat(s)}</i>${s}</button>`).join('')}</div>
-    <h3>集滿換什麼</h3><div class="tiles">${list.map(r=>`<button type="button" class="tile" data-do="want" data-t="r" data-id="${r.id}" ${press(p.t==='r'&&p.id===r.id)}>${pic('g-'+r.icon)}${esc(r.name)}</button>`).join('')}<button type="button" class="tile" data-do="want" data-t="new" ${press(p.t==='new')}>${ico('plus')}新獎品</button></div>
-    ${p.t==='new'?`<h3>新獎品的圖<small>會留在清單，大家都能選</small></h3>${gifts(d)}`:''}
-    ${locked.length?`<h3>或是換新的章<small>只有${esc(k.name)}會多這個圖案</small></h3><div class="tiles">${locked.map(s=>`<button type="button" class="tile" data-do="want" data-t="s" data-id="${s.id}" ${press(p.t==='s'&&p.id===s.id)}>${pic('s-'+s.id)}${s.name}</button>`).join('')}</div>`:''}`,c?'存好':'開卡',pic('f-'+k.fruit),!d.pick];
+    const k=S.kids[d.kid],c=k.card,n=c?.stamps.length||0,locked=STAMPS.filter(s=>!isOpen(k,s.id)),tab=locked.length?d.tab:'r',p=d.picks[tab]||{};
+    const list=alive('rewards').map(r=>({...r}));if(d.picks.r?.id==='now'||(c?.reward.t==='r'&&!list.some(r=>r.name===c.reward.name&&r.icon===c.reward.icon)))list.unshift({id:'now',...c.reward});
+    const seg=(t,name)=>`<button type="button" data-do="tab" data-id="${t}" ${press(t===tab)}>${name}</button>`;
+    return[c?'改這張卡':'開新卡',`<h3>幾格${n?`<small>已經蓋 ${n} 個，格數不能比這個少</small>`:''}</h3><div class="sizes">${SIZES.map(s=>`<button type="button" class="tile" data-do="size" data-id="${s}" ${press(s===d.size)} ${s<n?'disabled':''}>${s} 格</button>`).join('')}</div>
+    <h3>集滿換什麼</h3>${locked.length?`<div class="seg">${seg('r','獎品')}${seg('s','新的章圖案')}</div>`:''}
+    ${tab==='s'?`<div class="tiles">${locked.map(s=>`<button type="button" class="tile" data-do="want" data-t="s" data-id="${s.id}" ${press(p.id===s.id)}>${pic('s-'+s.id)}${s.name}</button>`).join('')}</div><p class="note">集滿後，只有${esc(k.name)}會多這個圖案。</p>`
+     :!list.length?gifts(d)
+     :`<div class="tiles">${list.map(r=>`<button type="button" class="tile" data-do="want" data-t="r" data-id="${r.id}" ${press(p.t==='r'&&p.id===r.id)}>${pic('g-'+r.icon)}${esc(r.name)}</button>`).join('')}<button type="button" class="tile" data-do="want" data-t="new" ${press(p.t==='new')}>${ico('plus')}新獎品</button></div>
+    ${p.t==='new'?`<h3>新獎品的圖<small>會留在清單，大家都能選</small></h3>${gifts(d)}`:''}`}`,p.t?c?'存好':'開卡':tab==='s'?'先選圖案':'先選獎品',pic('f-'+k.fruit),!p.t];
   },
-  reward(d){return['改獎品',`<h3>圖</h3>${gifts(d)}<p class="note">已經開好的卡不會跟著變。</p>`,'存好',pic('g-'+d.icon)]},
+  reward(d){return['改獎品',`${gifts(d)}<p class="note">已經開好的卡不會跟著變。</p>${delRow(S.rewards[d.id].name,'reward',d.id)}`,'存好',pic('g-'+d.icon)]},
   set(){
-    const row=(ref,name,act,id)=>`<div class="row">${pic(ref)}<span>${esc(name)}</span><button type="button" class="link" data-do="${act}" data-id="${id}">改</button><button type="button" class="link" data-do="del-${act}" data-id="${id}">刪除</button></div>`;
-    const rs=alive('rewards');
-    const c=codeOf(KEY);
-    return['家長設定',`<h3>家庭碼</h3>${c?codeBox(c)+`<button type="button" class="big" style="width:100%" data-do="copy" data-id="${c}">複製家庭碼和網址</button>
-    <p class="note">會連做法一起複製，貼給家人就好。有碼就能蓋章，只給家人。</p>`:'<p>你家還沒有家庭碼，請跟做這個網站的人說一聲。</p>'}
-    <h3>小朋友</h3>${alive('kids').map(k=>row('f-'+k.fruit,k.name,'kid',k.id)).join('')}
-    <button type="button" class="big alt" style="width:100%;margin-top:12px" data-do="kid">${ico('plus')}新增小朋友</button>
-    <h3>獎品清單<small>每個小朋友共用</small></h3>${rs.map(r=>row('g-'+r.icon,r.name,'reward',r.id)).join('')||'<p>開卡時加的獎品會出現在這裡。</p>'}
-    <h3>聲音</h3><div class="row"><span>${ui.sound?'開著':'關掉了'}</span><button type="button" class="link" data-do="sound">${ui.sound?'關掉':'打開'}</button></div><p class="note">開著卻沒聲音，看看手機是不是靜音。</p>
-    <h3>分享給別的家庭</h3><button type="button" class="big alt" style="width:100%" data-do="tell">分享這個網站</button>
-    <p class="note">對方會有自己的家庭碼，看不到你家的章。</p>
-    <h3>放到手機桌面</h3><p class="note" style="margin-top:0">在瀏覽器按分享，選「加入主畫面」。第一次從桌面打開，可能要再輸入一次家庭碼。</p>
-    <h3>資料放在哪裡</h3><p class="note" style="margin-top:0">${storeNote}</p>
-    ${fams().length?'<h3>其他</h3><button type="button" class="link" style="padding:0" data-do="switch">換一家，或建立新的集章卡</button>':''}`,'','']; // 改了就生效，不用儲存：按 ✕ 或點外面關掉
+    const c=codeOf(KEY),n=alive('rewards').length;
+    return['設定',`<h3>家庭碼</h3>${c?`<div class="code"><span>${showCode(c)}</span></div><button type="button" class="big" style="width:100%" data-do="copy" data-id="${c}">複製家庭碼和網址</button>
+    <p class="note">有這組碼就能蓋章，只給家人。</p>`:'<p>你家還沒有家庭碼，請跟做這個網站的人說一聲。</p>'}
+    <h3>小朋友</h3>${alive('kids').map(k=>line('kid',k.id,pic('f-'+k.fruit),k.name)).join('')}${line('kid','',ico('plus').replace('<svg','<svg class="add"'),'新增小朋友')}
+    <div class="gap"></div>${line('rewards','','','獎品清單',n?n+' 個':'還沒有')}
+    <button type="button" class="row" role="switch" aria-checked="${ui.sound}" data-do="sound"><span>聲音</span><i class="sw"></i></button>
+    ${line('more','','','更多','主畫面、分享、換一家')}`,'','']; // 改了就生效，不用儲存：按 ✕ 或點外面關掉
   },
+  rewards(){return['獎品清單',alive('rewards').map(r=>line('reward',r.id,pic('g-'+r.icon),r.name)).join('')+`<p class="note">${alive('rewards').length?'每個小朋友共用。開新卡時可以加新的。':'開新卡時加的獎品會出現在這裡。'}</p>`,'','']},
+  more(){return['更多',`<h3>加入主畫面</h3><p class="note">在瀏覽器按分享，選「加入主畫面」。第一次從主畫面打開，可能要再輸入一次家庭碼。</p>
+    <h3>分享給別的家庭</h3><button type="button" class="big alt" style="width:100%" data-do="tell">分享這個網站</button><p class="note">對方會有自己的家庭碼，看不到你家的章。</p>
+    ${fams().length?'<h3>換一家</h3><button type="button" class="link" style="padding:0" data-do="switch">換一家，或建立新的集章卡</button>':''}
+    <h3>沒有聲音</h3><p class="note">聲音開著卻沒聲音，看看手機是不是靜音。</p>
+    <h3>資料放在哪裡</h3><p class="note">${storeNote}</p>`,'','']},
+  del(d){const x=S[d.col][d.id];return[`刪除${x.name}？`,`<p>${d.col==='kids'?`${esc(x.name)}的卡片和章會一起刪掉。`:'開新卡時就選不到了。已經開好的卡不會變。'}</p><button type="button" class="big alt keep" data-do="back">不要刪</button>`,'刪除',pic(d.col==='kids'?'f-'+x.fruit:'g-'+x.icon)]},
   text(d){return['自己複製一下',`<p>這個瀏覽器不讓網頁直接複製。長按下面的字，選「全選」再按「拷貝」。</p><textarea id="plain" rows="8" readonly>${esc(d.text)}</textarea>`,'好了','']},
   tip(){
     const c=codeOf(KEY);
@@ -523,11 +535,12 @@ const SHEETS={
     <p class="note">之後按右上角的「設定」，也看得到這組碼。</p>`,'留好了，開始用',''];
   },
 };
-$('sheet').addEventListener('click',e=>{if(e.target===$('sheet')&&ui.sheet==='set')closeSheet()}); // 其他畫面可能改到一半，點外面不關
+$('sheet').addEventListener('click',e=>{if(e.target===$('sheet')&&LIST.includes(ui.sheet))closeSheet()}); // 其他畫面可能改到一半，點外面不關
 function drawSheet(first){
   const el=$('sheet'),top=$('body')?.scrollTop||0,[title,body,ok,icon,off]=SHEETS[ui.sheet](ui.draft||{});
-  el.className=(first?'':'still')+(ui.sheet==='set'?' peek':'');el.setAttribute('aria-label',title);
-  el.innerHTML=`<form><header>${icon}<h2>${esc(title)}</h2><button type="button" class="round" data-do="close" aria-label="關閉">${ico('x')}</button></header><div id="body">${body}</div>${ok?`<footer><button class="big" id="ok" ${off?'disabled':''}>${ok}</button></footer>`:''}</form>`;
+  const up=ui.sheet==='del'||UP[ui.sheet]&&(ui.sheet!=='kid'||ui.draft.id);
+  el.className=(first&&el.hidden?'':'still')+(LIST.includes(ui.sheet)?' peek':'')+' at-'+ui.sheet;el.setAttribute('aria-label',title);
+  el.innerHTML=`<form><header>${up?`<button type="button" class="round up" data-do="back" aria-label="回上一頁">${ico('back')}</button>`:''}${icon}<h2>${esc(title)}</h2><button type="button" class="round" data-do="close" aria-label="關閉">${ico('x')}</button></header><div id="body">${body}</div>${ok?`<footer><button class="big" id="ok" ${off?'disabled':''}>${ok}</button></footer>`:''}</form>`;
   el.hidden=false;$('app').inert=true;
   if(!first)$('body').scrollTop=top;
 }
@@ -538,9 +551,10 @@ function submit(){
     if(d.id){op('kid_edit',{kid:d.id,fruit:d.fruit,name:label});closeSheet();draw();return openSheet('set')}
     const id=uid();op('kid_add',{kid:id,born:Date.now(),fruit:d.fruit,name:label});ui.kid=id;keep();closeSheet();draw();return openSheet('card');
   }
-  if(ui.sheet==='reward'){op('reward_edit',{reward:d.id,icon:d.icon,name:name||GI[d.icon].name});closeSheet();return openSheet('set')}
+  if(ui.sheet==='reward'){op('reward_edit',{reward:d.id,icon:d.icon,name:name||GI[d.icon].name});return openSheet('rewards')}
+  if(ui.sheet==='del'){wipe(d);return}
   if(ui.sheet==='card'){
-    const k=S.kids[d.kid],p=d.pick;if(!p)return;
+    const k=S.kids[d.kid],p=d.picks[STAMPS.some(s=>!isOpen(k,s.id))?d.tab:'r'];if(!p)return;
     if(k.gone||(k.card?.id||null)!==d.card){closeSheet();draw();return toast(k.card&&!d.card?'另一支手機先開好卡了':'卡片剛被另一支手機動過，請再看一次')}
     let w;
     if(p.t==='s')w={t:'s',id:p.id};
@@ -561,12 +575,12 @@ function submit(){
   const back=ui.sheet==='text'&&d.from;
   closeSheet();if(back)openSheet(back);
 }
-const swap=(col,id,msg)=>{ // 刪除只做記號，可以復原
+function wipe({col,id}){ // 刪除只做記號，可以復原
   const set=gone=>op(col==='kids'?'kid_gone':'reward_gone',{[col==='kids'?'kid':'reward']:id,gone});
   set(true);draw();
-  if(col==='kids'&&!alive('kids').length)closeSheet();else drawSheet();
-  toast(msg,()=>{set(false);draw();if(ui.sheet==='set')drawSheet()});
-};
+  if(col==='kids'&&!alive('kids').length)closeSheet();else openSheet(col==='kids'?'set':'rewards');
+  toast(`刪掉${S[col][id].name}了`,()=>{set(false);draw();if(LIST.includes(ui.sheet))drawSheet()});
+}
 async function copy(text,msg){
   let ok=false;
   try{await navigator.clipboard.writeText(text);ok=true}catch{
@@ -582,7 +596,7 @@ async function send(url,msg){
   return copy(url,msg);
 }
 const DO={
-  kid:id=>openSheet('kid',id),card:()=>ready&&openSheet('card'),set:()=>openSheet('set'),reward:id=>openSheet('reward',id),close:closeSheet,
+  kid:id=>openSheet('kid',id),card:()=>ready&&openSheet('card'),set:()=>openSheet('set'),reward:id=>openSheet('reward',id),rewards:()=>openSheet('rewards'),more:()=>openSheet('more'),back:goBack,close:closeSheet,
   pick(id){if(acting)return;ui.kid=id;keep();play.tick();$('toast').hidden=true;draw()},
   pat(id){if(acting)return;ui.pat[ui.kid]=id;keep();play.tick();draw()},
   locked:id=>toast(`開卡時選「${ST[id].name}」當獎品，集滿就能用`),
@@ -596,10 +610,11 @@ const DO={
   fruit(id){ui.draft.fruit=id;drawSheet()},
   size(id){ui.draft.size=+id;drawSheet()},
   gift(id){const d=ui.draft;if(!d.name.trim()||GIFTS.some(g=>g.name===d.name.trim()))d.name=GI[id].name;d.icon=id;drawSheet()},
-  want(id,el){ui.draft.pick={t:el.dataset.t,...(id?{id}:{})};drawSheet()},
+  tab(id){ui.draft.tab=id;drawSheet()},
+  want(id,el){const t=el.dataset.t;ui.draft.picks[t==='s'?'s':'r']={t,...(id?{id}:{})};drawSheet()},
   sound(){ui.sound=!ui.sound;keep();play.tick();drawSheet()},
-  'del-kid':id=>swap('kids',id,`刪掉${S.kids[id].name}了`),
-  'del-reward':id=>swap('rewards',id,`刪掉${S.rewards[id].name}了`),
+  'del-kid':id=>openSheet('del',{col:'kids',id}),
+  'del-reward':id=>openSheet('del',{col:'rewards',id}),
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled)DO[b.dataset.do]?.(b.dataset.id,b)});
 document.addEventListener('input',e=>{if(e.target.dataset.f&&ui.draft)ui.draft[e.target.dataset.f]=e.target.value});
