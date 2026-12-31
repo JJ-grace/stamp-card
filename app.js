@@ -512,7 +512,7 @@ const SHEETS={
     <p class="note">對方會有自己的家庭碼，看不到你家的章。</p>
     <h3>放到手機桌面</h3><p class="note" style="margin-top:0">在瀏覽器按分享，選「加入主畫面」。第一次從桌面打開，可能要再輸入一次家庭碼。</p>
     <h3>資料放在哪裡</h3><p class="note" style="margin-top:0">${storeNote}</p>
-    ${fams().length?'<h3>其他</h3><button type="button" class="link" style="padding:0" data-do="switch">換一家，或建立新的集章卡</button>':''}`,'好了',''];
+    ${fams().length?'<h3>其他</h3><button type="button" class="link" style="padding:0" data-do="switch">換一家，或建立新的集章卡</button>':''}`,'','']; // 改了就生效，不用儲存：按 ✕ 或點外面關掉
   },
   text(d){return['自己複製一下',`<p>這個瀏覽器不讓網頁直接複製。長按下面的字，選「全選」再按「拷貝」。</p><textarea id="plain" rows="8" readonly>${esc(d.text)}</textarea>`,'好了','']},
   tip(){
@@ -523,10 +523,11 @@ const SHEETS={
     <p class="note">之後按右上角的「設定」，也看得到這組碼。</p>`,'留好了，開始用',''];
   },
 };
+$('sheet').addEventListener('click',e=>{if(e.target===$('sheet')&&ui.sheet==='set')closeSheet()}); // 其他畫面可能改到一半，點外面不關
 function drawSheet(first){
   const el=$('sheet'),top=$('body')?.scrollTop||0,[title,body,ok,icon,off]=SHEETS[ui.sheet](ui.draft||{});
-  el.className=first?'':'still';el.setAttribute('aria-label',title);
-  el.innerHTML=`<form><header>${icon}<h2>${esc(title)}</h2><button type="button" class="round" data-do="close" aria-label="關閉">${ico('x')}</button></header><div id="body">${body}</div><footer><button class="big" id="ok" ${off?'disabled':''}>${ok}</button></footer></form>`;
+  el.className=(first?'':'still')+(ui.sheet==='set'?' peek':'');el.setAttribute('aria-label',title);
+  el.innerHTML=`<form><header>${icon}<h2>${esc(title)}</h2><button type="button" class="round" data-do="close" aria-label="關閉">${ico('x')}</button></header><div id="body">${body}</div>${ok?`<footer><button class="big" id="ok" ${off?'disabled':''}>${ok}</button></footer>`:''}</form>`;
   el.hidden=false;$('app').inert=true;
   if(!first)$('body').scrollTop=top;
 }
