@@ -22,7 +22,7 @@ async function run(w){
   i.value='改一半';i.dispatchEvent(new W.Event('input',{bubbles:true}));T('[data-do=fruit][data-id=straw]');say(N('選水果時不會收鍵盤、字還在'),D.activeElement===i&&i.isConnected&&i.value==='改一半');
   W.history.back();await wait(500);say(N('返回：回設定，說沒有存'),h2()==='設定'&&/沒有存/.test($('#toast').textContent),[h2(),$('#toast').textContent]);W.history.back();await wait(500);say(N('再返回：關掉，網站還在'),$('#sheet').hidden&&!!$('#hit')&&!$('#app').inert);
   // 往下拉
-  T('#set');await wait(350);let hd=$('#sheet header h2');ptr('pointerdown',hd,80);ptr('pointermove',hd,120);say(N('往下拉會跟著手指'),Math.round(box('#sheet form').top-top0)===40,box('#sheet form').top-top0);ptr('pointerup',hd,120);await wait(350);const back=!$('#sheet').hidden&&Math.round(box('#sheet form').top)===Math.round(top0);
+  T('#set');await wait(350);let hd=$('#sheet header h2');ptr('pointerdown',hd,80);ptr('pointermove',hd,120);say(N('往下拉會跟著手指'),Math.round(box('#sheet form').top-top0)===40,box('#sheet form').top-top0);await wait(250);ptr('pointerup',hd,120);await wait(350);const back=!$('#sheet').hidden&&Math.round(box('#sheet form').top)===Math.round(top0);
   hd=$('#sheet header h2');ptr('pointerdown',hd,80);ptr('pointermove',hd,230);ptr('pointerup',hd,230);await wait(500);say(N('拉一點點會彈回去，拉多就關掉'),back&&$('#sheet').hidden,[back,$('#sheet').hidden]);
   // 聲音開關真的會滑
   T('#set');await wait(350);T('[role=switch]');await wait(60);const m=new W.DOMMatrix(W.getComputedStyle($('.sw'),'::after').transform).e;say(N('聲音開關用滑的'),m>0&&m<22,m);T('[role=switch]');

@@ -628,7 +628,7 @@ function drawSheet(go){ // go = 換到這一頁：way 1 往裡、-1 往回、0 �
 {
   let y0=null,y=0,t0=0;const form=()=>$('sheet').querySelector('form');
   const end=e=>{
-    if(y0==null)return;const f=form(),fast=y/Math.max(1,e.timeStamp-t0)>.5&&y>24;y0=null;if(!f||!ui.flow)return;
+    if(y0==null)return;const f=form(),fast=y/Math.max(1,e.timeStamp-t0)>.6&&y>40;y0=null;if(!f||!ui.flow)return;
     if(e.type==='pointerup'&&(y>110||fast))return shut(y);
     f.style.transform='';if(y)glide(f,[{transform:`translateY(${y}px)`},{transform:'none'}],200);
   };
