@@ -72,11 +72,13 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
    每個動作有自己的 id，先寫進這支手機再送出，沒網路、關掉再開、重送都不會多算或漏算。 */
 const SIZES=[10,20,30];               // 想加格數，加在這裡就好
 const P='stampcard.';
-let KEY=null,NS=null;                 // 家庭連結裡的密鑰
-let gate=null,making=false,adopt=false; // gate = 還在選要開哪一家；adopt = 使用者選了「換到這一家」
+let KEY=null,NS=null;                 // 由家庭碼算出來的密鑰；家庭碼本身不會送出去
+let gate=null,making=false;           // gate = 還在選要開哪一家
+let CODE=null;                        // 這一家的家庭碼，存不進手機時只記在這裡
+let era=0;                            // 每換一家加 1，上一家還沒回來的回覆就不理它
 let base={rev:0,kids:{},rewards:{}},queue=[],S={kids:{},rewards:{}};
 let ui={kid:null,pat:{},sound:true,notes:[],sheet:null,draft:null};
-let ready=false,localOK=true,net='',denied=false; // net: '' 正常、'bad' 連不上
+let ready=false,localOK=true,net=''; // net: '' 正常、'bad' 連不上
 const alive=col=>Object.values(S[col]).filter(d=>!d.gone).sort((a,b)=>a.born-b.born||(a.id<b.id?-1:1));
 const kid=()=>{const k=S.kids[ui.kid];return k&&!k.gone?k:alive('kids')[0]};
 const isOpen=(k,id)=>ST[id]?.free||k.open.includes(id);
@@ -85,19 +87,39 @@ const put_=(k,v)=>{try{localStorage.setItem(k,typeof v==='string'?v:JSON.stringi
 const get_=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
 const del_=k=>{try{localStorage.removeItem(k)}catch{}};
 function keep(){if(NS)put_(NS+'ui',{kid:ui.kid,pat:ui.pat,sound:ui.sound,notes:ui.notes,tip:ui.tip})}
-// 這支手機記得哪些家：key = 平常用的那家，fams = 全部（建立新的、換一家時，舊的不會忘記）
+/* 家庭碼：12 個字，沒有 0 O 1 I L，約 7.9×10^17 種。和說話遊戲的碼各自獨立，不能互用。
+   密鑰 = SHA-256(固定字樣 + 家庭碼) 的前 32 個十六進位字，資料庫只存密鑰再算一次的 SHA-256。 */
+const ABC='23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+function newCode(){let c='';while(c.length<12)for(const n of crypto.getRandomValues(new Uint8Array(24)))if(n<248&&c.length<12)c+=ABC[n%31];return c}
+const showCode=c=>c.match(/.{4}/g).join('-');
+function readCode(t){ // 大小寫、全形、空格、橫線都可以；整段訊息貼進來也找得到
+  const x=t.normalize('NFKC').toUpperCase(),a=`[${ABC}]{4}`,m=x.match(new RegExp(`(?:^|[^A-Z0-9])(${a}[-\\s]?${a}[-\\s]?${a})(?![A-Z0-9])`));
+  const c=(m?m[1]:x).replace(/[^A-Z0-9]/g,'');
+  return new RegExp(`^[${ABC}]{12}$`).test(c)?c:null;
+}
+async function keyOf(code){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('stampcard-family|'+code));return[...new Uint8Array(h)].slice(0,16).map(b=>b.toString(16).padStart(2,'0')).join('')}
+
+// 這支手機記得哪些家：key = 平常用的那家，fams = 全部 [{k:密鑰,c:家庭碼}]。舊版只存密鑰，沒有家庭碼
 const good=s=>/^[a-z0-9]{32}$/.test(s||'')?s:null;
 const raw=k=>{try{return localStorage.getItem(k)}catch{return null}};
 const saved=()=>good(raw(P+'key'));
-const fams=()=>[...new Set([saved(),...[get_(P+'fams')].flat()].filter(good))];
-function remember(k){put_(P+'fams',[k,...fams().filter(x=>x!==k)]);put_(P+'key',k)}
-function forget(k){ // 伺服器說沒有這一家：不再當成平常用的，但密鑰另外留著，不真的丟掉
-  const all=fams();if(!all.includes(k))return;
-  const left=all.filter(x=>x!==k);put_(P+'gone',[...new Set([k,...[get_(P+'gone')].flat().filter(good)])]);
-  put_(P+'fams',left);if(saved()===k)left[0]?put_(P+'key',left[0]):del_(P+'key');
+function fams(){
+  const out=[];
+  for(const x of [saved(),...[get_(P+'fams')].flat()]){
+    const f=typeof x==='string'?{k:x,c:null}:x;if(!good(f?.k))continue;
+    const had=out.find(y=>y.k===f.k);if(had)had.c||=f.c||null;else out.push({k:f.k,c:f.c||null});
+  }
+  return out;
+}
+const codeOf=k=>fams().find(f=>f.k===k)?.c||(k===KEY?CODE:null);
+function remember(k,c){const all=fams();put_(P+'fams',[{k,c:c||all.find(f=>f.k===k)?.c||null},...all.filter(f=>f.k!==k)]);put_(P+'key',k)}
+function forget(k){
+  const left=fams().filter(f=>f.k!==k);put_(P+'fams',left);
+  if(saved()===k)left[0]?put_(P+'key',left[0].k):del_(P+'key');
 }
 const who=k=>{const n=Object.values(get_(P+k.slice(0,6)+'.base')?.kids||{}).filter(x=>!x.gone).sort((a,b)=>a.born-b.born).map(x=>x.name);return n.length?n.slice(0,3).join('、')+(n.length>3?' 等':''):'還沒加小朋友'};
-const linkOf=k=>location.origin+location.pathname+'?openExternalBrowser=1'+(k?'#f='+k:''); // 參數是給 LINE 的：用手機的瀏覽器開，不用 LINE 裡面的
+const SITE=location.origin+location.pathname+'?openExternalBrowser=1'; // 參數是給 LINE 的：用手機的瀏覽器開，不用 LINE 裡面的
+const standalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 
 // 跟資料庫裡 stampcard.apply 同一套規則；回傳 '' = 可以，其他 = 不行的原因
 function apply(st,o){
@@ -160,16 +182,18 @@ async function call(fn,body){
   }finally{clearTimeout(t)}
 }
 async function sync(){
-  if(!KEY||denied)return;
+  if(!KEY)return;
   if(busy){again=true;return}
+  const mine=era;
   busy=true;clearTimeout(timer);
   try{
     do{
       again=false;
       const batch=queue.slice(0,30);
       const r=batch.length?await call('stampcard_act',{p_key:KEY,p_ops:batch.map(({n,...o})=>o)}):await call('stampcard_pull',{p_key:KEY,p_rev:base.rev});
-      if(!r?.ok){denied=true;forget(KEY);break}
-      if(!known){known=true;if(adopt||!saved())remember(KEY)} // 伺服器認得才記下來，傳壞的連結不會蓋掉好的
+      if(mine!==era)return; // 等回覆的時候已經換到別家了
+      if(!r?.ok){const c=codeOf(KEY);forget(KEY);out();gate={at:'code',msg:c?'gone':'old'};return draw()} // 沒有這一家了
+      if(!known){known=true;remember(KEY,CODE)} // 伺服器認得才記下來
       if(batch.length){
         const done=new Set(r.results.map(x=>x.id));
         queue=queue.filter(o=>!done.has(o.id));
@@ -184,16 +208,16 @@ async function sync(){
       fails=0;net='';
       if(r.state||batch.length){rebuild();go();refresh()}else go();
     }while(again||queue.length);
-  }catch{fails++;net='bad'}
+  }catch{if(mine!==era)return;fails++;net='bad'}
   busy=false;
-  if(denied)refresh();else{warn();if(!ready&&net)draw();plan()}
+  warn();if(!ready&&net)draw();plan();
 }
 // 打開著的時候每 4 秒問一次；五分鐘沒動靜改成 15 秒；切走就停
 function plan(){
-  clearTimeout(timer);if(document.hidden||denied)return;
+  clearTimeout(timer);if(document.hidden||!KEY)return;
   timer=setTimeout(()=>{if(loadOps())refresh();sync()},fails?Math.min(3000*2**(fails-1),30000):Date.now()-lastTouch<300000?4000:15000);
 }
-const wakeUp=()=>{if(document.hidden||!KEY||denied)return;lastTouch=Date.now();fails=0;if(loadOps())refresh();sync()};
+const wakeUp=()=>{if(document.hidden||!KEY)return;lastTouch=Date.now();fails=0;if(loadOps())refresh();sync()};
 document.addEventListener('visibilitychange',wakeUp);addEventListener('pageshow',e=>e.persisted&&wakeUp());addEventListener('online',wakeUp);
 // 沒算進去的動作一定說出來，看過按掉才消失
 function tell(list){
@@ -304,12 +328,13 @@ const sig=()=>JSON.stringify(S,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?
 addEventListener('pointerdown',()=>{down=true},true);
 for(const n of ['pointerup','pointercancel'])addEventListener(n,()=>setTimeout(()=>{down=false;if(dirty)refresh()},60),true);
 function refresh(){ // 別支手機的變動：動畫播完再畫，正在打字就不動抽屜
+  if(!KEY){dirty=false;return}
   if(acting||down){dirty=true;return}
   dirty=false;
-  if(!denied&&sig()===seenSig)return warn();
+  if(sig()===seenSig)return warn();
   if(!$('party').hidden&&!full(S.kids[partyKid]||{})){unparty();toast('已經在另一支手機兌換了')}
   draw();
-  if(ui.sheet&&!denied&&!$('sheet').contains(document.activeElement?.matches('input')?document.activeElement:null)){
+  if(ui.sheet&&!$('sheet').contains(document.activeElement?.matches('input')?document.activeElement:null)){
     if(ui.sheet!=='set'&&ui.sheet!=='reward'&&ui.draft?.kid&&S.kids[ui.draft.kid]?.gone){closeSheet();toast('這個小朋友已經刪掉了')}
     else drawSheet();
   }
@@ -320,21 +345,21 @@ const btn=(act,text,cls='',id='',sub='')=>`<button class="big ${cls}" data-do="$
 const gateErr=()=>gate.err?`<p class="err" role="alert">${gate.err}</p>`:'';
 const storeNote='小朋友的名字和章會存在做這個網站的人管理的資料庫，建議用小名。';
 // 還沒決定要開哪一家之前的畫面。這時 KEY 是空的，什麼都不會讀、不會改。
+const codeBox=c=>`<p class="code" aria-label="家庭碼 ${c.split('').join(' ')}">${showCode(c)}</p>`;
 const GATES={
-  start:()=>['集章卡','小朋友做到了就蓋一個章，集滿換獎品。家人可以一起蓋。',
-    btn('create',making?'建立中…':'建立我家的集章卡')+btn('gate','我家已經有了','alt','paste')+gateErr()+`<p class="note">${storeNote}</p>`],
-  ask:()=>{const[a,...rest]=fams();return['要打開哪一家？','這支手機已經有集章卡了。',
-    btn('enter','沿用原本的','',a,who(a))+rest.map(k=>btn('enter','打開另一家','alt',k,who(k))).join('')+btn('gate','建立新的','alt','leave')]},
-  leave:()=>['建立新的一家','新的是空白的，和原本的分開。原本的不會刪掉，先把它的連結留一份，才不怕找不回來。',
-    btn('copy','複製原本的連結','alt',fams()[0])+btn('create',making?'建立中…':'建立新的')+gateErr()+`<button class="link" data-do="gate" data-id="ask" ${making?'disabled':''}>不建了，回上一頁</button><p class="note">${storeNote}</p>`],
-  paste:()=>['我家已經有了','請家人把集章卡的連結傳給你，直接點開，或是貼在這裡。',
-    `<form id="paste"><label for="plink">集章卡的連結</label><input id="plink" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">${gateErr()}<button class="big">打開</button></form><button class="link" data-do="gate" data-id="start">回上一頁</button>`],
-  other:()=>['這是另一家的集章卡','這支手機原本用的是別家。換過去不會刪掉原本的，之後不帶連結打開網站，還可以選回來。',
-    btn('enter','留在原本的','',fams()[0],who(fams()[0]))+btn('move','換到這一家','alt')],
+  start:()=>standalone()?['集章卡','第一次從主畫面打開，要輸入一次家庭碼，之後就會記得。',
+    btn('gate','輸入家庭碼','','code')+btn('create',making?'建立中…':'還沒有，建立新的','alt')+gateErr()+`<p class="note">${storeNote}</p>`]
+   :['集章卡','小朋友做到了就蓋一個章，集滿換獎品。家人可以一起蓋。',
+    btn('create',making?'建立中…':'建立我家的集章卡')+btn('gate','我家已經有了','alt','code')+gateErr()+`<p class="note">${storeNote}</p>`],
+  ask:()=>{const[a,...rest]=fams();return['要打開哪一家？','換家或建立新的，都不會刪掉原本的卡。',
+    btn('enter','沿用原本的','',a.k,who(a.k))+rest.map(f=>btn('enter','打開另一家','alt',f.k,who(f.k))).join('')+btn('gate','輸入別組家庭碼','alt','code')+btn('gate','建立新的','alt','leave')]},
+  leave:()=>{const c=fams()[0].c;return['建立新的一家',`新的是空白的，會有另一組家庭碼。原本的不會刪掉${c?'，先把它的家庭碼留好：':'。'}`,
+    (c?codeBox(c)+btn('copy','複製原本的家庭碼','alt',c):'')+btn('create',making?'建立中…':'建立新的')+gateErr()+`<button class="link" data-do="gate" data-id="ask" ${making?'disabled':''}>不建了，回上一頁</button><p class="note">${storeNote}</p>`]},
+  code:()=>['輸入家庭碼',{old:'集章卡改用家庭碼了，舊的連結不能再用。原本的卡和章都不受影響。',gone:'這支手機記的家庭碼已經不能用了，請跟家人要新的。'}[gate.msg]||'輸入一次就好，之後這支手機會記得。',
+    `<form id="join"><label for="fcode">家庭碼在家人手機的「設定」最上面</label><input id="fcode" value="${esc(gate.typed||'')}" placeholder="12 個英文字母和數字" maxlength="200" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">${gateErr()}<button class="big" ${making?'disabled':''}>${making?'確認中…':'打開'}</button></form><button class="link" data-do="gate" data-id="${fams().length?'ask':'start'}">回上一頁</button>`],
 };
 function draw(hide){
   if(gate){const[h,p,b]=GATES[gate.at]();return door(h,p,`<div class="gate">${b}</div>`)}
-  if(denied)return door('連結不對','這個連結打不開集章卡，請家人再傳一次完整的連結。',saved()?`<div class="gate">${btn('enter','回原本的集章卡','',saved(),who(saved()))}</div>`:'');
   const kids=alive('kids'),k=kid(),app=$('app');
   seenSig=sig();paint(k);
   if(!ready&&!kids.length){if(net)door('連不上網路','會自動再試，也可以先看看手機的網路。');return}
@@ -361,8 +386,9 @@ function draw(hide){
 function warn(){
   const w=$('warn');if(!w)return;
   const n=queue.length,late=n&&(net||Date.now()-queue[0].n>=2900);
+  const leak=known&&saved()!==KEY&&!fams().some(f=>f.k===KEY)?'<p>這支手機記不住家庭碼，下次打開要再輸入一次。</p>':'';
   const msg=late?`還有 ${n} 個動作沒送出去，${localOK?'先記在這支手機，連上網會自動送。':'會自動再送，先別關掉這一頁。'}`:net?'現在連不上，看到的可能不是最新的。':'';
-  w.innerHTML=ui.notes.map(t=>`<p>${esc(t)}</p>`).join('')+(ui.notes.length?'<button class="link" data-do="seen">知道了</button>':'')+(msg?`<p>${msg}</p>`:'');
+  w.innerHTML=ui.notes.map(t=>`<p>${esc(t)}</p>`).join('')+(ui.notes.length?'<button class="link" data-do="seen">知道了</button>':'')+(msg?`<p>${msg}</p>`:'')+leak;
   w.hidden=!w.innerHTML;
 }
 let toastT;
@@ -472,23 +498,25 @@ const SHEETS={
   set(){
     const row=(ref,name,act,id)=>`<div class="row">${pic(ref)}<span>${esc(name)}</span><button type="button" class="link" data-do="${act}" data-id="${id}">改</button><button type="button" class="link" data-do="del-${act}" data-id="${id}">刪除</button></div>`;
     const rs=alive('rewards');
-    return['家長設定',`<h3>家人一起用</h3><button type="button" class="big" style="width:100%" data-do="share">傳連結給家人</button>
-    <p class="note">拿到連結就能看、能蓋章，只傳給家人。弄丟了找不回來，自己也留一份。</p>
+    const c=codeOf(KEY);
+    return['家長設定',`<h3>家庭碼</h3>${c?codeBox(c)+`<button type="button" class="big" style="width:100%" data-do="copy" data-id="${c}">複製家庭碼</button>
+    <p class="note">在家人的手機打開這個網站，輸入這組碼就是同一張卡。有碼就能蓋章，只給家人。</p>`:'<p>你家還沒有家庭碼，請跟做這個網站的人說一聲。</p>'}
     <h3>小朋友</h3>${alive('kids').map(k=>row('f-'+k.fruit,k.name,'kid',k.id)).join('')}
     <button type="button" class="big alt" style="width:100%;margin-top:12px" data-do="kid">${ico('plus')}新增小朋友</button>
     <h3>獎品清單<small>每個小朋友共用</small></h3>${rs.map(r=>row('g-'+r.icon,r.name,'reward',r.id)).join('')||'<p>開卡時加的獎品會出現在這裡。</p>'}
     <h3>聲音</h3><div class="row"><span>${ui.sound?'開著':'關掉了'}</span><button type="button" class="link" data-do="sound">${ui.sound?'關掉':'打開'}</button></div><p class="note">開著卻沒聲音，看看手機是不是靜音。</p>
-    <h3>放到手機桌面</h3><p class="note" style="margin-top:0">用你家的連結打開後，在瀏覽器按分享，選「加入主畫面」。</p>
     <h3>分享給別的家庭</h3><button type="button" class="big alt" style="width:100%" data-do="tell">分享這個網站</button>
-    <p class="note">對方會開自己的一家，看不到你家的章。請用這個按鈕，不要用瀏覽器的分享，那會把你家的連結傳出去。</p>
-    <h3>資料放在哪裡</h3><p class="note" style="margin-top:0">${storeNote}</p>`,'好了',''];
+    <p class="note">對方會有自己的家庭碼，看不到你家的章。</p>
+    <h3>放到手機桌面</h3><p class="note" style="margin-top:0">在瀏覽器按分享，選「加入主畫面」。第一次從桌面打開，可能要再輸入一次家庭碼。</p>
+    <h3>資料放在哪裡</h3><p class="note" style="margin-top:0">${storeNote}</p>
+    ${fams().length?'<h3>其他</h3><button type="button" class="link" style="padding:0" data-do="switch">換一家，或建立新的一家</button>':''}`,'好了',''];
   },
   tip(){
-    return['先把連結留好',`<p>這條連結是回到你家集章卡唯一的方法，弄丟了沒有人找得回來。</p>
-    <h3>1. 傳給自己和家人</h3><button type="button" class="big" style="width:100%" data-do="share">傳我家的連結</button>
-    <p class="note">拿到的人不用登入就能看、能蓋章，所以只傳給自己家的人。</p>
-    <h3>2. 放到手機桌面</h3><p>在瀏覽器按分享，選「加入主畫面」。之後從桌面打開，就是你家的卡。</p>
-    <p class="note">之後按右上角的「設定」，也能再傳一次連結。</p>`,'留好了，開始用',''];
+    const c=codeOf(KEY);
+    return['你家的家庭碼',`${codeBox(c)}<button type="button" class="big" style="width:100%" data-do="copy" data-id="${c}">複製家庭碼</button>
+    <p style="margin-top:14px">先傳給自己或抄下來。換手機、清掉瀏覽器資料時要靠它回來，弄丟了沒有人找得回來。</p>
+    <p class="note">在家人的手機打開這個網站，輸入這組碼就是同一張卡。有碼就能蓋章，所以只給家人。</p>
+    <p class="note">之後按右上角的「設定」，也看得到這組碼。</p>`,'留好了，開始用',''];
   },
 };
 function drawSheet(first){
@@ -533,7 +561,7 @@ const swap=(col,id,msg)=>{ // 刪除只做記號，可以復原
   if(col==='kids'&&!alive('kids').length)closeSheet();else drawSheet();
   toast(msg,()=>{set(false);draw();if(ui.sheet==='set')drawSheet()});
 };
-async function copy(url,msg){try{await navigator.clipboard.writeText(url);toast(msg)}catch{prompt('複製這個連結',url)}}
+async function copy(url,msg){try{await navigator.clipboard.writeText(url);toast(msg)}catch{prompt('複製下面這行',url)}}
 async function send(url,msg){
   if(navigator.share)try{return await navigator.share({title:'集章卡',url})}catch(e){if(e.name==='AbortError')return}
   return copy(url,msg);
@@ -545,12 +573,11 @@ const DO={
   locked:id=>toast(`開卡時選「${ST[id].name}」當獎品，集滿就能用`),
   stamp,peel,party:()=>party(),unparty,redeem,
   seen(){ui.notes=[];keep();warn()},
-  share:()=>send(linkOf(KEY),'連結複製好了，貼給家人'),
-  tell:()=>send(linkOf(),'網址複製好了，貼給別的家庭'), // 只有網站的網址，絕對不帶這一家的密鑰
-  copy:id=>copy(linkOf(id),'原本的連結複製好了，貼到記事本或傳給自己'),
+  tell:()=>send(SITE,'網址複製好了，貼給別的家庭'),
+  copy:c=>copy(showCode(c),'家庭碼複製好了'),
   gate(at){gate={at};draw()},
   create,enter:id=>enter(id),
-  move(){const k=gate.key;enter(k,true)},
+  switch(){if(!acting){out();gate={at:'ask'};draw()}}, // 去選別家
   fruit(id){ui.draft.fruit=id;drawSheet()},
   size(id){ui.draft.size=+id;drawSheet()},
   gift(id){const d=ui.draft;if(!d.name.trim()||GIFTS.some(g=>g.name===d.name.trim()))d.name=GI[id].name;d.icon=id;drawSheet()},
@@ -562,40 +589,58 @@ const DO={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled)DO[b.dataset.do]?.(b.dataset.id,b)});
 document.addEventListener('input',e=>{if(e.target.dataset.f&&ui.draft)ui.draft[e.target.dataset.f]=e.target.value});
 document.addEventListener('submit',e=>{
-  e.preventDefault();if(e.target.id!=='paste')return submit();
-  const v=$('plink').value.trim(),k=good(v)||good(v.match(/[#&]f=([a-z0-9]+)/)?.[1]);
-  if(k)return enter(k);
-  gate.err='這不是完整的集章卡連結，請從頭到尾整條複製。';draw();$('plink').value=v;
+  e.preventDefault();e.target.id==='join'?join($('fcode').value):submit();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('party').hidden)unparty();else if(ui.sheet)closeSheet()}});
 
-/* ───────── 建立新的一家 ─────────
-   密鑰先在手機產生、記住，再請伺服器開。沒收到回覆就用同一把再按一次，伺服器認得，不會多開一家。 */
-const newKey=()=>[...crypto.getRandomValues(new Uint8Array(32))].map(n=>'abcdefghijkmnpqrstuvwxyz23456789'[n&31]).join('');
+/* ───────── 建立新的一家、輸入家庭碼 ─────────
+   新的家庭碼先在手機產生、記住，再請伺服器開。沒收到回覆就用同一組再按一次，伺服器認得，不會多開一家。 */
 let pending=null;
 async function create(){
   if(making||!gate)return;
   if(gate.at==='start'&&fams().length){gate={at:'ask'};draw();return toast('這支手機剛剛已經建好一家了')} // 另一個分頁先建好了
-  pending=good(raw(P+'new'))||pending||newKey();put_(P+'new',pending);
-  making=true;gate.err='';draw();
-  let r=null;try{r=await call('stampcard_new',{p_key:pending})}catch{}
+  const g=gate;making=true;g.err='';draw();
+  let r=null,k;
+  try{
+    pending=readCode(raw(P+'newcode')||'')||pending||newCode();put_(P+'newcode',pending);
+    k=await keyOf(pending);r=await call('stampcard_new',{p_key:k});
+  }catch{}
   making=false;
   if(r?.ok){
-    const k=pending;pending=null;del_(P+'new');remember(k);enter(k);
+    const c=pending;pending=null;del_(P+'newcode');remember(k,c);enter(k,c);
     ready=true;ui.tip=true;keep();draw();return openSheet('tip');
   }
-  gate.err=r?{day:'今天新開的家庭已經滿了，請明天再試一次。',total:'能開的家庭已經滿了，請跟分享這個網站給你的人說一聲。'}[r.why]||'沒有建立成功，請再試一次。'
+  g.err=r?{day:'今天新開的家庭已經滿了，請明天再試一次。',total:'能開的家庭已經滿了，請跟分享這個網站給你的人說一聲。'}[r.why]||'沒有建立成功，請再試一次。'
     :'連不上網路，還沒建立好。再按一次就可以，不會多開一家。';
   draw();
 }
+async function join(text){
+  if(making||!gate)return;
+  const g=gate,c=readCode(text);g.typed=text.trim().slice(0,200);g.err='';
+  if(!c)g.err=/f=[a-z0-9]{32}/.test(text)?'這是舊的連結，已經不能用了，請輸入家庭碼。':'家庭碼是 12 個英文字母和數字，橫線可以不打。裡面沒有 0、1、I、L、O。';
+  else{
+    making=true;draw();
+    let r=null,k;
+    try{k=await keyOf(c);r=await call('stampcard_pull',{p_key:k,p_rev:0})}catch{}
+    making=false;
+    if(r?.ok){remember(k,c);return enter(k,c)}
+    g.err=r?'找不到這組家庭碼，請對照家人手機「設定」最上面的碼。說話遊戲的家庭碼不能用在這裡。':'連不上網路，請連線後再按一次。';
+  }
+  draw();
+}
 
-/* ───────── 開機：密鑰在網址的 # 後面，瀏覽器不會把它送給任何伺服器 ───────── */
-function enter(k,switching=false){
-  gate=null;denied=false;known=false;ready=false;fails=0;net='';adopt=switching;
-  KEY=k;NS=P+KEY.slice(0,6)+'.';
-  // 網址一直留著密鑰：加到主畫面的圖示記的是網址，和瀏覽器的記憶是分開的
-  if(location.hash!=='#f='+KEY)history.replaceState(null,'',location.pathname+location.search+'#f='+KEY);
+/* ───────── 開機 ───────── */
+function out(){ // 離開現在這一家。還沒送出的動作留在手機，下次開那家再送；晚回來的回覆不理
+  era++;busy=again=false;clearTimeout(timer);clearTimeout(lateT);
+  if(ui.sheet)closeSheet();$('toast').hidden=true;KEY=NS=CODE=null;ready=known=false;
+}
+function enter(k,c=null){
+  out();gate=null;fails=0;net='';
+  KEY=k;NS=P+KEY.slice(0,6)+'.';CODE=c||codeOf(k);
+  if(fams().some(f=>f.k===k))remember(k,c); // 平常開的就是最近用的那家
+  try{sessionStorage.setItem(P+'tab',k)}catch{} // 兩個分頁開不同家時，重新整理還是同一家
   base={rev:0,kids:{},rewards:{}};queue=[];
+  ui={kid:null,pat:{},sound:ui.sound,notes:[],sheet:null,draft:null};
   const b=get_(NS+'base'),u=get_(NS+'ui');
   if(b?.kids)base=b;
   if(u)Object.assign(ui,u);
@@ -603,13 +648,19 @@ function enter(k,switching=false){
   if(b?.kids)ready=true;               // 開過的手機沒網路也能看、能蓋
   if(!ready)$('app').innerHTML='<div class="empty"><h1>集章卡</h1><p>正在打開…</p></div>';
   draw();sync();
-  if(ui.tip&&ready)openSheet('tip');   // 剛建好、還沒按「留好了」就關掉的，再提醒一次
+  if(ui.tip&&ready&&codeOf(k))openSheet('tip'); // 剛建好、還沒按「留好了」就關掉的，再提醒一次
 }
 function boot(){
-  const inURL=location.hash.match(/f=([^&]*)/)?.[1],k=good(inURL),mine=fams();
-  if(inURL!=null&&!k){denied=true;return draw()}
-  if(k&&(!mine.length||mine.includes(k)))return enter(k); // 主畫面圖示、自己家的連結：直接進去
-  gate=k?{at:'other',key:k}:{at:mine.length?'ask':'start'};
+  // 舊的家庭連結（網址 # 後面有密鑰）：先從網址拿掉，免得被複製出去
+  const old=location.hash.match(/f=([^&]*)/)?.[1];
+  if(old!=null)history.replaceState(null,'',location.pathname+location.search);
+  const mine=fams(),has=k=>mine.some(f=>f.k===k);
+  if(mine.length){ // 這支手機記得，就直接進去
+    const tab=good((()=>{try{return sessionStorage.getItem(P+'tab')}catch{}})());
+    return enter(has(old)?old:has(tab)?tab:mine[0].k);
+  }
+  if(good(old))return enter(old);      // 還沒換成家庭碼的家照樣能開，換過的會請他輸入家庭碼
+  gate=old!=null?{at:'code',msg:'old'}:{at:'start'};
   draw();
 }
 addEventListener('hashchange',()=>location.reload());
