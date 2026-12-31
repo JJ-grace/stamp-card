@@ -1,0 +1,532 @@
+/* 集章卡：家人共用版 */
+(()=>{
+/* ───────── 圖：全部自己畫，viewBox 都是 100×100 ───────── */
+// 章：單色墨水印，白色是沒沾到墨的地方。free = 一開始就能用
+const face='<g fill="#fff"><circle cx="40" cy="47" r="4.5"/><circle cx="60" cy="47" r="4.5"/></g><path d="M41 58q9 9 18 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>';
+const petals=[0,60,120,180,240,300].map(a=>`<circle cx="50" cy="23" r="16.5" transform="rotate(${a} 50 50)"/>`).join('');
+const STAMPS=[
+ {id:'star',name:'星星',free:1,c:'#f29a00',d:`<path d="M50 11 61.5 36 89 39.500 68.500 58.500 74 86 50 72 26 86 31.500 58.500 11 39.500 38.500 36Z" stroke="#f29a00" stroke-width="11" stroke-linejoin="round"/>${face}`},
+ {id:'flower',name:'小花',free:1,c:'#e63e78',d:`${petals}<circle cx="50" cy="50" r="19"/><circle cx="50" cy="50" r="15" fill="#fff"/><circle cx="50" cy="50" r="9"/>`},
+ {id:'paw',name:'腳印',free:1,c:'#8b5430',d:'<ellipse cx="18" cy="45" rx="10" ry="13.500" transform="rotate(-24 18 45)"/><ellipse cx="38" cy="24" rx="11" ry="15" transform="rotate(-8 38 24)"/><ellipse cx="62" cy="24" rx="11" ry="15" transform="rotate(8 62 24)"/><ellipse cx="82" cy="45" rx="10" ry="13.500" transform="rotate(24 82 45)"/><path d="M50 46c13 0 17 10 23 17 9 11 2 26-11 25-5 0-8-2-12-2s-7 2-12 2c-13 1-20-14-11-25 6-7 10-17 23-17Z"/>'},
+ {id:'smile',name:'笑臉',free:1,c:'#f2661b',d:'<circle cx="50" cy="50" r="42"/><g fill="#fff"><ellipse cx="36" cy="42" rx="5.500" ry="7.500"/><ellipse cx="64" cy="42" rx="5.500" ry="7.500"/><path d="M27 57h46c0 13-10 22-23 22S27 70 27 57Z"/></g><path d="M39 72c5-7 17-7 22 0-6 5-16 5-22 0Z"/>'},
+ {id:'heart',name:'愛心',free:1,c:'#dc2038',d:'<path d="M50 88C18 66 8 50 8 34 8 20 18 11 30 11c9 0 16 5 20 12 4-7 11-12 20-12 12 0 22 9 22 23 0 16-10 32-42 54Z"/><path d="M20 36c0-8 5-13 12-13" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>'},
+ {id:'fish',name:'小魚',free:1,c:'#1a7fd4',d:'<path d="M66 50 92 28c4 14 4 30 0 44Z" stroke="#1a7fd4" stroke-width="5" stroke-linejoin="round"/><path d="M42 26 52 11c8 4 12 10 13 17Z"/><ellipse cx="41" cy="50" rx="35" ry="26"/><circle cx="25" cy="44" r="6.500" fill="#fff"/><circle cx="24" cy="44" r="3"/><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M40 35q9 7 0 14M40 52q9 7 0 14M55 41q9 8 0 17M12 57q5 3 9 0"/></g>'},
+ {id:'dino',name:'恐龍',c:'#2b9348',d:'<path d="M40 26 52 24 48 38 62 37 58 50 73 51 68 62" stroke="#2b9348" stroke-width="4" stroke-linejoin="round"/><path d="M8 24C8 13 17 8 26 9c10 1 16 8 16 18 0 7-2 10 2 15 5 5 14 5 22 11 9 7 14 17 27 17 3 0 4 4 1 6-6 4-14 5-21 3v8c0 3-2 5-5 5h-6c-3 0-5-2-5-5v-6H42v6c0 3-2 5-5 5h-6c-3 0-5-2-5-5V72c-4-10-2-21-3-31-1-3-3-4-6-4-6-1-9-6-9-13Z"/><circle cx="24" cy="20" r="4" fill="#fff"/><path d="M11 29q6 3 12 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><g fill="#fff"><circle cx="45" cy="60" r="4"/><circle cx="58" cy="66" r="4.500"/><circle cx="37" cy="50" r="3"/></g>'},
+ {id:'rocket',name:'火箭',c:'#5140cf',d:'<path d="M33 48 15 66v17l18-10ZM67 48l18 18v17L67 73Z"/><path d="M50 5c14 11 20 27 20 43 0 10-2 19-5 26H35c-3-7-5-16-5-26C30 32 36 16 50 5Z"/><circle cx="50" cy="38" r="11" fill="#fff"/><circle cx="50" cy="38" r="6"/><path d="M36 62h28" stroke="#fff" stroke-width="4"/><path d="M39 78h22c0 9-5 11-11 19-6-8-11-10-11-19Z"/>'},
+ {id:'crown',name:'皇冠',c:'#c98a00',d:'<path d="M14 32 34 50 50 20 66 50 86 32 79 74H21Z" stroke="#c98a00" stroke-width="6" stroke-linejoin="round"/><circle cx="14" cy="29" r="8"/><circle cx="50" cy="16" r="9"/><circle cx="86" cy="29" r="8"/><rect x="18" y="80" width="64" height="9" rx="4.500"/><g fill="#fff"><circle cx="50" cy="61" r="6.500"/><circle cx="32" cy="63" r="4"/><circle cx="68" cy="63" r="4"/></g>'},
+ {id:'rainbow',name:'彩虹',c:'#d93a4c',d:'<g fill="none" stroke-width="10"><path d="M12 72a38 38 0 0 1 76 0" stroke="#e0384b"/><path d="M23 72a27 27 0 0 1 54 0" stroke="#f0a012"/><path d="M34 72a16 16 0 0 1 32 0" stroke="#2f8fd8"/></g><g fill="#7a8fb8"><path d="M8 84a9 9 0 0 1 3-17 11 11 0 0 1 21 2 8 8 0 0 1 3 15ZM65 84a9 9 0 0 1 3-17 11 11 0 0 1 21 2 8 8 0 0 1 3 15Z"/></g>'},
+ {id:'butterfly',name:'蝴蝶',c:'#a22fc4',d:'<path d="M46 46C38 20 18 10 9 18s-2 34 34 36ZM54 46c8-26 28-36 37-28s2 34-34 36Z"/><path d="M45 54c-22 0-31 12-27 24s22 12 28-12ZM55 54c22 0 31 12 27 24s-22 12-28-12Z"/><rect x="45.500" y="32" width="9" height="50" rx="4.500"/><path d="M48 33C46 22 41 17 36 15M52 33c2-11 7-16 12-18" fill="none" stroke="#a22fc4" stroke-width="3.500" stroke-linecap="round"/><g fill="#fff"><circle cx="24" cy="30" r="6.500"/><circle cx="76" cy="30" r="6.500"/><circle cx="31" cy="71" r="5"/><circle cx="69" cy="71" r="5"/></g>'},
+ {id:'train',name:'火車',c:'#cf3a22',d:'<path d="M10 20h36v9h-4v14h16V28h-4v-9h20v9h-4v15h10c7 0 11 6 11 13v14H8V43h5V29h-3Z"/><rect x="19" y="32" width="17" height="14" rx="2" fill="#fff"/><path d="M12 58h76" stroke="#fff" stroke-width="4"/><circle cx="26" cy="76" r="14"/><circle cx="56" cy="78" r="12"/><circle cx="80" cy="78" r="12"/><g fill="#fff"><circle cx="26" cy="76" r="6"/><circle cx="56" cy="78" r="5"/><circle cx="80" cy="78" r="5"/></g>'},
+ {id:'cat',name:'小貓',c:'#39406a',d:'<path d="M14 10c10 2 17 8 22 14 9-3 19-3 28 0 5-6 12-12 22-14 3 13 3 24 1 33 3 6 4 11 4 16 0 19-18 31-41 31S9 78 9 59c0-5 1-10 4-16-2-9-2-20 1-33Z"/><g fill="#fff"><ellipse cx="33" cy="52" rx="7" ry="9"/><ellipse cx="67" cy="52" rx="7" ry="9"/><path d="M45 64h10l-5 6Z"/></g><circle cx="34" cy="53" r="4"/><circle cx="66" cy="53" r="4"/><path d="M50 70c0 7-9 8-11 3M50 70c0 7 9 8 11 3M20 66 6 63M20 73 7 76M80 66l14-3M80 73l13 3" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'},
+ {id:'whale',name:'鯨魚',c:'#0f6ea8',d:'<path d="M6 60c0-20 15-32 34-32 22 0 30 16 41 18 5 1 8-3 8-8-7 0-12-5-12-13 6-1 11 1 14 5 2-5 6-8 6-8 5 8 2 16-3 19 3 27-14 47-46 47C22 88 6 78 6 60Z"/><circle cx="23" cy="55" r="4.500" fill="#fff"/><path d="M8 66c8 8 20 8 28 1M42 84c-2-5-2-10 0-15M54 84c-2-6-1-12 2-17M66 79c-1-5 1-10 4-14" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/><path d="M36 24c0-8-3-13-11-13M38 24c0-8 3-13 11-13" fill="none" stroke="#0f6ea8" stroke-width="5" stroke-linecap="round"/>'},
+];
+// 小朋友的水果，連底色一起決定
+const eyes=(x,y,g=9,c='#3a2320')=>`<g fill="${c}"><circle cx="${x-g}" cy="${y}" r="3.600"/><circle cx="${x+g}" cy="${y}" r="3.600"/></g><path d="M${x-5} ${y+6}q5 5 10 0" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`;
+const FRUITS=[
+ {id:'melon',name:'西瓜',bg:'#5cc98a',deep:'#0a3d23',soft:'#e2f6ea',d:`<g transform="translate(-4 -15) scale(1.08 1.22)"><path d="M6 34a45 45 0 0 0 88 0Z" fill="#1f8f4d"/><path d="M12 34a39 39 0 0 0 76 0Z" fill="#eafbd8"/><path d="M17 34a34 34 0 0 0 66 0Z" fill="#ff5464"/><g fill="#5a1420"><ellipse cx="28" cy="43" rx="2.300" ry="3.600"/><ellipse cx="72" cy="43" rx="2.300" ry="3.600"/><ellipse cx="38" cy="59" rx="2.300" ry="3.600"/><ellipse cx="62" cy="59" rx="2.300" ry="3.600"/></g>${eyes(50,44,9)}</g>`},
+ {id:'grape',name:'葡萄',bg:'#ab90f0',deep:'#2b1460',soft:'#efe9ff',d:`<path d="M50 24c0-8 3-13 8-17" stroke="#7a5232" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M52 20c8-10 22-10 30-3-7 9-20 12-30 3Z" fill="#4db05f"/><g fill="#7a48c9"><circle cx="26" cy="38" r="14"/><circle cx="50" cy="34" r="14"/><circle cx="74" cy="38" r="14"/><circle cx="38" cy="78" r="13"/><circle cx="62" cy="78" r="13"/><circle cx="50" cy="86" r="11"/></g><g fill="#8d5ddb"><circle cx="33" cy="57" r="15"/><circle cx="67" cy="57" r="15"/><circle cx="50" cy="56" r="17"/></g><circle cx="21" cy="33" r="3.500" fill="#cdb4ff"/><circle cx="69" cy="33" r="3.500" fill="#cdb4ff"/>${eyes(50,55,9,'#fff')}`},
+ {id:'straw',name:'草莓',bg:'#ff9fbd',deep:'#650d33',soft:'#ffe8ef',d:`<path d="M50 94C30 88 11 62 13 42c2-16 20-20 37-14 17-6 35-2 37 14 2 20-17 46-37 52Z" fill="#f0344f"/><path d="M50 32c-10 8-22 6-28-3 8-1 11-3 14-9 5 2 9 1 12-6h4c3 7 7 8 12 6 3 6 6 8 14 9-6 9-18 11-28 3Z" fill="#3fa557"/><g fill="#ffd98a"><ellipse cx="26" cy="46" rx="2" ry="3"/><ellipse cx="74" cy="46" rx="2" ry="3"/><ellipse cx="32" cy="66" rx="2" ry="3"/><ellipse cx="68" cy="66" rx="2" ry="3"/><ellipse cx="50" cy="78" rx="2" ry="3"/></g>${eyes(50,52,10,'#4b0716')}`},
+ {id:'orange',name:'橘子',bg:'#ffab47',deep:'#572800',soft:'#fff0dc',d:`<circle cx="50" cy="56" r="37" fill="#f57f17"/><path d="M50 93a37 37 0 0 0 26-63c6 26-8 50-26 63Z" fill="#dd6a08"/><path d="M50 23c2-6 1-9-1-13" stroke="#7a5232" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M52 19c8-11 22-11 30-4-7 9-20 13-30 4Z" fill="#4db05f"/><circle cx="31" cy="40" r="5" fill="#ffc078"/>${eyes(48,56,11)}`},
+ {id:'banana',name:'香蕉',bg:'#ffd94a',deep:'#4a3600',soft:'#fff5cc',d:`<path d="M72 8c4-1 8 1 8 4l-1 9c13 26 1 62-32 69-15 3-29-2-35-10-2-4 1-7 5-7 27-1 47-20 50-52Z" fill="#ffc61a" stroke="#b97f00" stroke-width="3" stroke-linejoin="round"/><path d="M75 24c6 26-7 51-35 60" fill="none" stroke="#d99a00" stroke-width="3" stroke-linecap="round"/><path d="M71 9c4-2 8 0 9 3l-1 7-9 1Z" fill="#6b4a12"/><path d="M12 80c-2-3 0-7 5-7l3 9Z" fill="#6b4a12"/>${eyes(59,56,8)}`},
+ {id:'blue',name:'藍莓',bg:'#86b6ff',deep:'#0c2a60',soft:'#e6f0ff',d:`<circle cx="50" cy="55" r="38" fill="#3f63c9"/><path d="M50 93a38 38 0 0 0 28-64c4 28-10 52-28 64Z" fill="#2f4da6"/><path d="M50 12l6 11 13-3-4 12 9 8-13 3-3 9-8-6-8 6-3-9-13-3 9-8-4-12 13 3Z" fill="#22377d"/><circle cx="25" cy="46" r="5" fill="#9db7ff"/>${eyes(49,66,11,'#fff')}`},
+ {id:'apple',name:'蘋果',bg:'#ff8474',deep:'#5a0f0b',soft:'#ffe9e5',d:`<path d="M50 29c-9-7-24-6-32 4-10 13-5 38 9 53 7 8 15 8 23 4 8 4 16 4 23-4 14-15 19-40 9-53-8-10-23-11-32-4Z" fill="#d92b2b"/><path d="M73 86c14-15 19-40 9-53-3-4-8-7-13-8 9 21 2 47-12 66 6 1 11-1 16-5Z" fill="#b81e22"/><path d="M50 30c-1-9 1-15 5-20" stroke="#6b4a2a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M55 22c5-11 18-13 27-9-4 10-16 15-27 9Z" fill="#4db05f"/><ellipse cx="27" cy="45" rx="4.500" ry="7" fill="#ff8b80" transform="rotate(20 27 45)"/>${eyes(48,57,11,'#fff')}`},
+ {id:'pine',name:'鳳梨',bg:'#52cbc6',deep:'#053c3b',soft:'#ddf6f4',d:`<path d="M50 36C40 30 28 26 24 14c10 0 15 4 19 9-1-8 2-15 7-20 5 5 8 12 7 20 4-5 9-9 19-9-4 12-16 16-26 22Z" fill="#2f9a50"/><ellipse cx="50" cy="64" rx="27" ry="32" fill="#ffbe2e"/><g stroke="#dd8f0c" stroke-width="3" fill="none"><path d="M26 52l30 42M35 38l40 38M24 70l16 24M50 32l27 28M74 52 44 94M65 38 25 76M76 70 60 94M50 32 23 60"/></g><ellipse cx="50" cy="64" rx="18" ry="13" fill="#ffd467"/>${eyes(50,61,9)}`},
+];
+// 獎品圖
+const GIFTS=[
+ {id:'ice',name:'冰淇淋',d:'<path d="M28 52h44L50 95Z" fill="#e3a24f"/><path d="M36 54l22 26M50 54l14 14M64 54 42 80M50 54 36 68" stroke="#b97a2a" stroke-width="3"/><path d="M24 52c-6 0-9-9-2-13C20 22 33 8 50 8s30 14 28 31c7 4 4 13-2 13-3 5-10 5-13 1-4 5-11 5-14 0-3 5-10 4-13-1-3 4-10 4-12 0Z" fill="#ff9db8"/><path d="M33 32c1-8 6-13 13-15" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="57" cy="9" r="7" fill="#d9203a"/><g stroke-width="4" stroke-linecap="round"><path d="M60 26l5 4" stroke="#4aa3e0"/><path d="M48 36l5-3" stroke="#ffd23f"/><path d="M66 40h5" stroke="#57b86a"/></g>'},
+ {id:'cake',name:'蛋糕',d:'<path d="M10 58h80v26a7 7 0 0 1-7 7H17a7 7 0 0 1-7-7Z" fill="#f2c078"/><path d="M10 71h80v7H10Z" fill="#e2465f"/><path d="M10 50a10 10 0 0 1 10-10h60a10 10 0 0 1 10 10v12c0 6-8 6-9 0-1 8-11 8-12 0-1 6-11 6-12 0-1 8-11 8-12 0-1 6-11 6-12 0-1 8-11 8-12 0-1 6-11 6-11 0Z" fill="#fff" stroke="#e7b9c4" stroke-width="2.500"/><g stroke-width="6" stroke-linecap="round"><path d="M30 38V25" stroke="#4aa3e0"/><path d="M50 38V25" stroke="#e2465f"/><path d="M70 38V25" stroke="#57b86a"/></g><g fill="#ffb01f"><path d="M30 6c6 7 5 13 0 13s-6-6 0-13ZM50 6c6 7 5 13 0 13s-6-6 0-13ZM70 6c6 7 5 13 0 13s-6-6 0-13Z"/></g>'},
+ {id:'cookie',name:'餅乾',d:'<path d="M50 9a41 41 0 1 0 41 43c-7 2-13-2-14-9-8 2-14-5-12-12-8 0-15-9-15-22Z" fill="#d99a52"/><path d="M50 91a41 41 0 0 0 41-39c-2 .6-4 .6-6 0-4 19-20 31-43 30-7 0-13-2-18-5 7 9 16 14 26 14Z" fill="#b97a35"/><g fill="#5b3219"><circle cx="35" cy="33" r="6"/><circle cx="28" cy="55" r="5"/><circle cx="50" cy="50" r="6.500"/><circle cx="66" cy="62" r="5.500"/><circle cx="45" cy="72" r="5.500"/></g><g fill="#d99a52"><circle cx="72" cy="15" r="4"/><circle cx="84" cy="27" r="3"/></g>'},
+ {id:'car',name:'玩具車',d:'<path d="M24 50c4-16 9-24 20-24h16c10 0 15 8 21 24Z" fill="#cfe9fb" stroke="#b81f2c" stroke-width="6"/><path d="M52 27v22" stroke="#b81f2c" stroke-width="6"/><path d="M6 60c0-8 5-12 12-12h64c8 0 13 6 13 13v11a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5Z" fill="#e8323f"/><path d="M6 66h89v6a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5Z" fill="#b81f2c"/><g fill="#2b2f3f"><circle cx="28" cy="76" r="13"/><circle cx="73" cy="76" r="13"/></g><g fill="#dfe4ee"><circle cx="28" cy="76" r="5.500"/><circle cx="73" cy="76" r="5.500"/></g><circle cx="90" cy="58" r="4" fill="#ffd23f"/>'},
+ {id:'block',name:'積木',d:'<rect x="8" y="54" width="40" height="38" rx="5" fill="#2f86dd"/><rect x="52" y="54" width="40" height="38" rx="5" fill="#f2b705"/><path d="M50 8 74 50H26Z" fill="#e8434e" stroke="#e8434e" stroke-width="5" stroke-linejoin="round"/><path d="M8 82h40v5a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5Z" fill="#1f66b0"/><path d="M52 82h40v5a5 5 0 0 1-5 5H57a5 5 0 0 1-5-5Z" fill="#c98f00"/><circle cx="28" cy="69" r="8" fill="#fff"/><rect x="64" y="61" width="16" height="16" rx="2" fill="#fff"/>'},
+ {id:'book',name:'故事書',d:'<path d="M50 26C38 15 20 15 7 20v62c13-5 31-5 43 6 12-11 30-11 43-6V20c-13-5-31-5-43 6Z" fill="#2f7fc4"/><path d="M50 27C40 18 26 17 13 20v54c13-3 27-2 37 7 10-9 24-10 37-7V20c-13-3-27-2-37 7Z" fill="#fff"/><path d="M50 27v54" stroke="#b9cbdc" stroke-width="3"/><path d="M69 32l4 8 9 1-6 6 1 9-8-4-8 4 1-9-6-6 9-1Z" fill="#ffc21a"/><circle cx="30" cy="42" r="9" fill="#ff8f6b"/><path d="M19 62c8-2 15-1 22 3" stroke="#7fb86a" stroke-width="5" stroke-linecap="round" fill="none"/>'},
+ {id:'tv',name:'看卡通',d:'<path d="M36 8l14 15L66 7" stroke="#6a4a8c" stroke-width="5" stroke-linecap="round" fill="none"/><rect x="7" y="22" width="86" height="62" rx="12" fill="#8a5fc0"/><rect x="15" y="30" width="70" height="46" rx="7" fill="#a9e0ff"/><path d="M15 64c12-10 24-10 35 0s23 8 35-2v7a7 7 0 0 1-7 7H22a7 7 0 0 1-7-7Z" fill="#62bd68"/><circle cx="71" cy="42" r="7" fill="#ffd23f"/><circle cx="40" cy="56" r="13" fill="#ff9d5c"/><path d="M29 50l1-12 9 6ZM51 50l-1-12-9 6Z" fill="#ff9d5c"/><circle cx="35.500" cy="55" r="2.300"/><circle cx="44.500" cy="55" r="2.300"/><path d="M36 60q4 4 8 0" stroke="#000" stroke-width="2.200" fill="none"/><path d="M27 84l-4 9M73 84l4 9" stroke="#5f3e8d" stroke-width="7" stroke-linecap="round"/>'},
+ {id:'bear',name:'玩偶',d:'<g fill="#b87840"><circle cx="24" cy="25" r="14"/><circle cx="76" cy="25" r="14"/><circle cx="50" cy="45" r="35"/><ellipse cx="50" cy="86" rx="30" ry="13"/></g><circle cx="24" cy="25" r="7" fill="#e9b98a"/><circle cx="76" cy="25" r="7" fill="#e9b98a"/><ellipse cx="50" cy="56" rx="17" ry="13" fill="#f3d2ac"/><g fill="#38211a"><circle cx="36" cy="40" r="4.500"/><circle cx="64" cy="40" r="4.500"/><ellipse cx="50" cy="51" rx="6" ry="4.500"/></g><path d="M50 55v4M43 60q7 6 14 0" stroke="#38211a" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M50 83 32 75v17ZM50 83l18-8v17Z" fill="#e2465f"/><circle cx="50" cy="83" r="5" fill="#b8263f"/>'},
+ {id:'ball',name:'氣球',d:'<path d="M31 62c6 14 14 18 17 34M70 58c-6 16-17 20-21 38M50 48v48" stroke="#7d8597" stroke-width="2.500" fill="none"/><ellipse cx="28" cy="40" rx="20" ry="24" fill="#2f8fe0"/><ellipse cx="73" cy="37" rx="19" ry="23" fill="#ffbf1f"/><ellipse cx="50" cy="29" rx="21" ry="25" fill="#ec3f55"/><path d="M50 54l-5 6h10ZM27 64l-3 6h9ZM74 60l-5 6h9Z" fill="#7d8597"/><g stroke="#fff" stroke-width="4.500" stroke-linecap="round" fill="none"><path d="M39 24c1-6 4-9 8-11M15 35c1-4 2-6 5-8"/></g>'},
+ {id:'slide',name:'去公園',d:'<path d="M4 90h92" stroke="#6cbb5a" stroke-width="9" stroke-linecap="round"/><path d="M22 88V24M42 88V24" stroke="#2f7fc4" stroke-width="6" stroke-linecap="round"/><path d="M22 74h20M22 60h20M22 46h20" stroke="#2f7fc4" stroke-width="5"/><path d="M40 36c22 2 22 44 52 46" stroke="#f0463f" stroke-width="13" fill="none" stroke-linecap="round"/><path d="M42 33c24 3 25 42 50 45" stroke="#ffa39e" stroke-width="3.500" fill="none" stroke-linecap="round"/><path d="M12 25 32 7l20 18Z" fill="#ffc21a" stroke="#ffc21a" stroke-width="4" stroke-linejoin="round"/><circle cx="80" cy="22" r="9" fill="#ffd95a"/>'},
+ {id:'ring',name:'玩水',d:'<path d="M2 74c8-7 16-7 24 0s16 7 24 0 16-7 24 0 16 7 24 0v22H2Z" fill="#55b8ea"/><circle cx="50" cy="45" r="28" fill="none" stroke="#fff" stroke-width="20"/><circle cx="50" cy="45" r="28" fill="none" stroke="#f0463f" stroke-width="20" stroke-dasharray="22 22"/><circle cx="50" cy="45" r="38" fill="none" stroke="#a82d2a" stroke-width="2.500"/><circle cx="50" cy="45" r="18" fill="none" stroke="#a82d2a" stroke-width="2.500"/><path d="M2 84c8-7 16-7 24 0s16 7 24 0 16-7 24 0 16 7 24 0v12H2Z" fill="#2f96d4"/>'},
+ {id:'gift',name:'小禮物',d:'<rect x="14" y="46" width="72" height="46" rx="5" fill="#2fa58a"/><path d="M14 78h72v9a5 5 0 0 1-5 5H19a5 5 0 0 1-5-5Z" fill="#1f8069"/><rect x="8" y="31" width="84" height="19" rx="5" fill="#3cc0a2"/><path d="M43 31h14v61H43Z" fill="#ffc21a"/><path d="M50 31C36 33 22 27 24 16c2-9 20-9 26 15ZM50 31c14 2 28-4 26-15-2-9-20-9-26 15Z" fill="#ffd95a" stroke="#d99a00" stroke-width="3.500" stroke-linejoin="round"/>'},
+];
+const UI={
+ plus:'<path d="M50 18v64M18 50h64" stroke="currentColor" stroke-width="13" stroke-linecap="round"/>',
+ x:'<path d="M24 24l52 52M76 24 24 76" stroke="currentColor" stroke-width="12" stroke-linecap="round"/>',
+ gear:`<g fill="currentColor">${[0,45,90,135].map(a=>`<rect x="41" y="6" width="18" height="88" rx="6" transform="rotate(${a} 50 50)"/>`).join('')}<circle cx="50" cy="50" r="32"/></g><circle cx="50" cy="50" r="14" fill="var(--bg)"/>`,
+ lock:'<rect x="16" y="42" width="68" height="50" rx="12" fill="currentColor"/><path d="M30 46V32a20 20 0 0 1 40 0v14" fill="none" stroke="currentColor" stroke-width="12"/>',
+ peel:'<circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" stroke-width="10" stroke-dasharray="16 10"/><path d="M32 50h36" stroke="currentColor" stroke-width="12" stroke-linecap="round"/>',
+};
+const by=list=>Object.fromEntries(list.map(x=>[x.id,x]));
+const ST=by(STAMPS),FR=by(FRUITS),GI=by(GIFTS);
+const sym=(p,x)=>`<symbol id="${p}-${x.id}" viewBox="0 0 100 100"><g${x.c?` fill="${x.c}"`:''}>${x.d}</g></symbol>`;
+const $=id=>document.getElementById(id);
+$('defs').innerHTML=STAMPS.map(x=>sym('s',x)).join('')+FRUITS.map(x=>sym('f',x)).join('')+GIFTS.map(x=>sym('g',x)).join('');
+const pic=(ref,cls='')=>`<svg viewBox="0 0 100 100" aria-hidden="true"${cls?` class="${cls}"`:''}><use href="#${ref}"/></svg>`;
+const ico=n=>`<svg viewBox="0 0 100 100" fill="none" aria-hidden="true">${UI[n]}</svg>`;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* ───────── 資料 ─────────
+   base  = 伺服器確認過的樣子；queue = 這支手機做了、還沒確認的動作；S = base 加上 queue，也就是畫面。
+   每個動作有自己的 id，先寫進這支手機再送出，沒網路、關掉再開、重送都不會多算或漏算。 */
+const SIZES=[10,20,30];               // 想加格數，加在這裡就好
+const P='stampcard.';
+let KEY=null,NS=null;                 // 家庭連結裡的密鑰
+let base={rev:0,kids:{},rewards:{}},queue=[],S={kids:{},rewards:{}};
+let ui={kid:null,pat:{},sound:true,notes:[],sheet:null,draft:null};
+let ready=false,localOK=true,net='',denied=false; // net: '' 正常、'bad' 連不上
+const alive=col=>Object.values(S[col]).filter(d=>!d.gone).sort((a,b)=>a.born-b.born||(a.id<b.id?-1:1));
+const kid=()=>{const k=S.kids[ui.kid];return k&&!k.gone?k:alive('kids')[0]};
+const isOpen=(k,id)=>ST[id]?.free||k.open.includes(id);
+const full=k=>k.card&&k.card.stamps.length>=k.card.size;
+const put_=(k,v)=>{try{localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));localOK=true}catch{localOK=false}};
+const get_=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
+const del_=k=>{try{localStorage.removeItem(k)}catch{}};
+function keep(){if(NS)put_(NS+'ui',{kid:ui.kid,pat:ui.pat,sound:ui.sound,notes:ui.notes})}
+
+// 跟資料庫裡 stampcard.apply 同一套規則；回傳 '' = 可以，其他 = 不行的原因
+function apply(st,o){
+  if(o.t==='kid_add'){st.kids[o.kid]??={id:o.kid,born:o.born,fruit:o.fruit,name:o.name,open:[],gone:false,card:null,last:null};return''}
+  if(o.t==='reward_add'){st.rewards[o.reward]??={id:o.reward,born:o.born,icon:o.icon,name:o.name,gone:false};return''}
+  if(o.t.startsWith('reward_')){
+    const r=st.rewards[o.reward];if(!r)return'gone';
+    if(o.t==='reward_edit'){r.icon=o.icon;r.name=o.name}else r.gone=o.gone;
+    return'';
+  }
+  const k=st.kids[o.kid],c=k?.card;
+  if(!k)return'gone';
+  if(o.t==='kid_edit'){k.fruit=o.fruit;k.name=o.name;return''}
+  if(o.t==='kid_gone'){k.gone=o.gone;return''}
+  if(k.gone)return'gone';
+  if(o.t==='card_open'){if(c)return'has_card';k.card={id:o.card,size:o.size,reward:o.reward,stamps:[]};return''}
+  if(o.t==='unredeem'){
+    if(c||k.last?.id!==o.card)return'card';
+    const{unlocked,...was}=k.last;k.card=was;k.last=null;
+    if(unlocked)k.open=k.open.filter(x=>x!==was.reward.id);
+    return'';
+  }
+  if(!c||c.id!==o.card)return'card';
+  if(o.t==='card_edit'){if(o.size<c.stamps.length)return'size';c.size=o.size;c.reward=o.reward;return''}
+  if(o.t==='stamp'){if(full(k))return'full';c.stamps.push({s:o.s,p:o.p});return''}
+  if(o.t==='peel'){c.stamps=c.stamps.filter(x=>x.s!==o.s);return''}
+  if(o.t==='redeem'){
+    if(!full(k))return'notfull';
+    const w=c.reward,unlocked=w.t==='s'&&!k.open.includes(w.id);
+    k.last={...c,unlocked};k.card=null;if(unlocked)k.open.push(w.id);
+    return'';
+  }
+  return'bad';
+}
+function rebuild(){S=clone({kids:base.kids,rewards:base.rewards});for(const o of queue)apply(S,o)}
+function op(t,args){
+  const o={id:uid()+uid(),n:Math.max(Date.now(),(queue.at(-1)?.n||0)+1),t,...args};
+  const no=apply(S,o);if(no)return no;
+  queue.push(o);put_(NS+'op.'+o.id,o);keep();
+  clearTimeout(lateT);lateT=setTimeout(warn,3000);
+  lastTouch=Date.now();sync();
+  return'';
+}
+function loadOps(){ // 上次沒送完的，或同一支手機另一個分頁留下的
+  const have=new Set(queue.map(o=>o.id));let more=false;
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(NS+'op.')&&!have.has(k.slice((NS+'op.').length))){const o=get_(k);if(o?.id){queue.push(o);more=true}}}}catch{}
+  if(more){queue.sort((a,b)=>a.n-b.n);rebuild()}
+  return more;
+}
+
+/* ───────── 跟伺服器同步 ───────── */
+let busy=false,again=false,known=false,fails=0,timer,lateT,lastTouch=Date.now();
+async function call(fn,body){
+  const ctl=new AbortController,t=setTimeout(()=>ctl.abort(),12000);
+  try{
+    const r=await fetch(CONFIG.url+'/rest/v1/rpc/'+fn,{method:'POST',signal:ctl.signal,cache:'no-store',referrerPolicy:'no-referrer',credentials:'omit',
+      headers:{'Content-Type':'application/json',apikey:CONFIG.key},body:JSON.stringify(body)});
+    if(!r.ok)throw Error('http '+r.status);
+    return await r.json();
+  }finally{clearTimeout(t)}
+}
+async function sync(){
+  if(!KEY||denied)return;
+  if(busy){again=true;return}
+  busy=true;clearTimeout(timer);
+  try{
+    do{
+      again=false;
+      const batch=queue.slice(0,30);
+      const r=batch.length?await call('stampcard_act',{p_key:KEY,p_ops:batch.map(({n,...o})=>o)}):await call('stampcard_pull',{p_key:KEY,p_rev:base.rev});
+      if(!r?.ok){denied=true;break}
+      if(!known){known=true;put_(P+'key',KEY)}   // 伺服器認得才記下來，傳壞的連結不會蓋掉好的
+      if(batch.length){
+        const done=new Set(r.results.map(x=>x.id));
+        queue=queue.filter(o=>!done.has(o.id));
+        tell(r.results.filter(x=>x.why).map(x=>({why:x.why,...batch.find(o=>o.id===x.id)})));
+      }
+      if(r.state){
+        base={rev:r.rev,kids:by(r.state.kids),rewards:by(r.state.rewards)};put_(NS+'base',base);
+        lastTouch=Math.max(lastTouch,ready&&!batch.length?Date.now():0);
+      }
+      // 確認結果存好之後才把動作從手機刪掉
+      for(const x of r.results||[])del_(NS+'op.'+x.id);
+      fails=0;net='';
+      if(r.state||batch.length){rebuild();go();refresh()}else go();
+    }while(again||queue.length);
+  }catch{fails++;net='bad'}
+  busy=false;
+  if(denied)refresh();else{warn();if(!ready&&net)draw();plan()}
+}
+// 打開著的時候每 4 秒問一次；五分鐘沒動靜改成 15 秒；切走就停
+function plan(){
+  clearTimeout(timer);if(document.hidden||denied)return;
+  timer=setTimeout(()=>{if(loadOps())refresh();sync()},fails?Math.min(3000*2**(fails-1),30000):Date.now()-lastTouch<300000?4000:15000);
+}
+const wakeUp=()=>{if(document.hidden||!KEY)return;lastTouch=Date.now();fails=0;if(loadOps())refresh();sync()};
+document.addEventListener('visibilitychange',wakeUp);addEventListener('pageshow',e=>e.persisted&&wakeUp());addEventListener('online',wakeUp);
+// 沒算進去的動作一定說出來，看過按掉才消失
+function tell(list){
+  if(!list.length)return;
+  const name=o=>base.kids[o.kid]?.name||S.kids[o.kid]?.name||'小朋友',lost={};
+  for(const o of list)if(o.t==='stamp'){const key=o.kid+'/'+o.why;(lost[key]??={o,n:0}).n++}
+  for(const{o,n}of Object.values(lost)){
+    const why={full:'卡片已經在另一支手機蓋滿',card:'卡片已經在另一支手機換過',gone:'已經在另一支手機刪掉'}[o.why]||'動作對不起來';
+    ui.notes.push(`${name(o)}：${why}，這支手機蓋的 ${n} 個章沒有算進去。`);
+  }
+  for(const o of list){
+    if(o.t==='stamp'||o.t==='peel')continue;
+    if(o.why==='card'&&o.t==='redeem')continue; // 兩支手機都按了已兌換，結果一樣
+    ui.notes.push({card_open:`${name(o)}：另一支手機先開好卡了，這支手機開的卡沒有用到。`,card_edit:`${name(o)}：卡片剛被另一支手機動過，這次沒有改到。`,
+      redeem:`${name(o)}：另一支手機扣了章，卡片還沒集滿，兌換沒有算。`,unredeem:`${name(o)}：新卡已經開了，兌換不能復原。`}[o.t]||'有一個修改沒有存進去，請再改一次。');
+  }
+  ui.notes=[...new Set(ui.notes)].slice(-6);keep();
+}
+function go(){if(!ready){ready=true;draw()}}
+
+/* ───────── 聲音：全部現場合成 ───────── */
+let ac=null,stale=false;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stale=true});
+function wake(){ // 在按下去的當下呼叫；切出去再回來就重開一個，iPhone 才不會沒聲音
+  if(!ui.sound)return null;
+  try{
+    if(stale&&ac){ac.close().catch(()=>{});ac=null}
+    stale=false;
+    ac??=new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state!=='running')ac.resume().catch(()=>{});
+    return ac;
+  }catch{return null}
+}
+function tone(t,f,len,vol,type='sine',to){
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+len);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+len);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len+.02);
+}
+const bell=(t,f,v=.22)=>{tone(t,f,.7,v);tone(t,f*2.76,.25,v*.25);tone(t,f*2,.4,v*.3)};
+function thud(t){
+  tone(t,170,.2,.9,'sine',48);tone(t,90,.12,.4,'triangle',50);
+  const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.06,ac.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2;
+  const l=ac.createBiquadFilter(),g=ac.createGain();l.type='lowpass';l.frequency.value=1500;g.gain.value=.5;
+  n.buffer=b;n.connect(l).connect(g).connect(ac.destination);n.start(t);
+}
+const SCALE=[0,2,4,7,9];
+const note=i=>392*2**((SCALE[i%5]+12*Math.floor(i/5))/12);
+const play={
+  stamp(n,size,delay){if(!wake())return;const t=ac.currentTime+delay;thud(t);bell(t+.13,note(Math.round((n-1)/(size-1)*12)))},
+  peel(){if(!wake())return;const t=ac.currentTime+.01;tone(t,520,.22,.25,'triangle',180);tone(t+.16,200,.1,.3,'sine',120)},
+  tick(){if(!wake())return;tone(ac.currentTime+.01,880,.07,.12,'triangle')},
+  party(delay){if(!wake())return;const t=ac.currentTime+delay;
+    [0,2,4,5].forEach((k,i)=>bell(t+i*.14,note(k+2),.24));
+    [5,7,9].forEach(k=>bell(t+.66,note(k),.2));[10,11,12,14].forEach((k,i)=>bell(t+1.0+i*.09,note(k),.09));},
+};
+
+/* ───────── 卡片：彎彎的路，盡頭是獎品 ───────── */
+function layout(size){
+  const cols=size<=10?3:size<=20?4:5,cw=360/cols,r=[34,31,27][cols-3],R=[50,43,37][cols-3],rh=[84,79,67][cols-3];
+  const pts=[];const n=size-1;
+  for(let i=0;i<n;i++){const row=Math.floor(i/cols),c=i%cols;pts.push({x:cw*((row%2?cols-1-c:c)+.5),y:r+8+row*rh,r})}
+  const row=Math.floor(n/cols),c=n%cols,alone=c===0,top=r+8+row*rh;
+  const y=top+(R-r)*(alone?1:.45),x=alone?180:cw*((row%2?cols-1-c:c)+.5);
+  pts.push({x,y,r:R});
+  let d='M'+pts.slice(0,-1).map(p=>p.x+' '+p.y).join('L');
+  if(alone){const l=pts[n-1];d+=`L${l.x} ${y}`}
+  return{pts,d:d+`L${x} ${y}`,H:y+R+8};
+}
+const prize=(w)=>w.t==='s'?'s-'+w.id:'g-'+w.icon;
+const prizeName=w=>w.t==='s'?(ST[w.id]?.name||'新')+'章':w.name;
+const tilt=i=>((i*47)%31)-15;
+const put=(ref,x,y,s,rot=0,extra='')=>`<g transform="translate(${x} ${y}) rotate(${rot})"${extra}><use href="#${ref}" x="${-s/2}" y="${-s/2}" width="${s}" height="${s}"/></g>`;
+const spark='<path d="M0-9Q1-1 9 0 1 1 0 9-1 1-9 0-1-1 0-9Z" fill="#ffc21a"/>';
+function board(k,hide=-1){
+  const c=k.card,L=layout(c.size),n=c.stamps.length,last=c.size-1;
+  let h=`<path d="${L.d}" fill="none" stroke="var(--soft)" stroke-width="${L.pts[0].r*1.25}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  L.pts.forEach((p,i)=>{
+    const done=i<n&&i!==hide;
+    if(i===last){
+      const m=p.r*.72;
+      h+=`<g${!done&&c.size-n<=3&&n<c.size?' class="near"':''}><circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="#fff" stroke="var(--deep)" stroke-width="4"/><circle cx="${p.x}" cy="${p.y}" r="${p.r-6}" fill="var(--soft)"/>${put(prize(c.reward),p.x,p.y,p.r*1.36)}${c.reward.t==='s'?[[-m,-m*.6],[m,-m*.7],[m*.8,m*.8]].map(([a,b])=>`<g transform="translate(${p.x+a} ${p.y+b})">${spark}</g>`).join(''):''}</g>`;
+      if(done)h+=put('s-'+c.stamps[i].p,p.x+p.r*.5,p.y+p.r*.42,p.r*1.15,tilt(i),` data-i="${i}"`);
+      return;
+    }
+    h+=`<circle cx="${p.x}" cy="${p.y}" r="${p.r-2}" fill="#fff"/>`;
+    if(done)h+=put('s-'+c.stamps[i].p,p.x,p.y,p.r*2.02,tilt(i),` data-i="${i}"`);
+    else h+=`<circle${i===n?' class="next"':''} cx="${p.x}" cy="${p.y}" r="${p.r-3}" fill="none" stroke="var(--deep)" stroke-width="${i===n?4:2}" ${i===n?'':'stroke-dasharray="5 6" opacity=".45"'}/><text class="num" x="${p.x}" y="${p.y+1}">${i+1}</text>`;
+  });
+  return `<svg viewBox="0 0 360 ${L.H}" role="img" aria-label="${n} 個章，共 ${c.size} 格">${h}</svg>`;
+}
+function toolSVG(id){
+  return `<svg viewBox="0 0 128 160" width="128" height="160" aria-hidden="true"><path d="M50 52h28l7 50H43Z" fill="#c98a4b"/><path d="M68 52h10l7 50H72Z" fill="#a56a30"/><circle cx="64" cy="32" r="27" fill="#d99a5a"/><path d="M64 59a27 27 0 0 0 19-46c2 20-6 36-19 46Z" fill="#b57738"/><circle cx="54" cy="22" r="6" fill="#f0c795"/><rect x="14" y="98" width="100" height="36" rx="9" fill="#d99a5a"/><path d="M14 118h100v7a9 9 0 0 1-9 9H23a9 9 0 0 1-9-9Z" fill="#b57738"/><use href="#s-${id}" x="50" y="102" width="28" height="28"/><rect x="18" y="134" width="92" height="14" rx="4" fill="${ST[id].c}"/></svg>`;
+}
+
+/* ───────── 畫面 ───────── */
+function paint(k){
+  const f=FR[k?k.fruit:'banana']||FRUITS[0],b=document.body.style;
+  b.setProperty('--bg',f.bg);b.setProperty('--deep',f.deep);b.setProperty('--soft',f.soft);
+  $('deco').innerHTML=[[-40,8,-18],[74,-4,20],[62,34,-12],[-14,48,14],[78,72,10],[8,84,-22]].map(([x,y,r],i)=>
+    `<svg viewBox="0 0 100 100" style="left:${x}%;top:${y}%;transform:rotate(${r}deg)"><use href="#f-${k?f.id:FRUITS[i].id}"/></svg>`).join('');
+}
+const heroSVG=`<svg class="hero" viewBox="0 0 290 208" aria-hidden="true"><g transform="rotate(-5 145 120)"><rect x="22" y="66" width="246" height="116" rx="20" fill="#fff"/><rect x="22" y="66" width="246" height="116" rx="20" fill="none" stroke="var(--deep)" stroke-width="4"/>${put('s-star',64,104,52,-8)}${put('s-paw',118,104,50,10)}<circle cx="172" cy="104" r="23" fill="none" stroke="var(--deep)" stroke-width="3" stroke-dasharray="6 6"/>${put('g-ice',228,124,66,5)}${put('s-heart',64,152,42,9)}<circle cx="118" cy="152" r="17" fill="none" stroke="var(--deep)" stroke-width="3" stroke-dasharray="6 6" opacity=".6"/><circle cx="172" cy="152" r="17" fill="none" stroke="var(--deep)" stroke-width="3" stroke-dasharray="6 6" opacity=".6"/></g></svg>`;
+let shown='',dirty=false;
+function refresh(){ // 別支手機的變動：動畫播完再畫，正在打字就不動抽屜
+  if(acting){dirty=true;return}
+  dirty=false;
+  if(!$('party').hidden&&!full(S.kids[partyKid]||{})){unparty();toast('已經在另一支手機兌換了')}
+  draw();
+  if(ui.sheet&&!denied&&!$('sheet').contains(document.activeElement?.matches('input')?document.activeElement:null)){
+    if(ui.sheet!=='set'&&ui.sheet!=='reward'&&ui.draft?.kid&&S.kids[ui.draft.kid]?.gone){closeSheet();toast('這個小朋友已經刪掉了')}
+    else drawSheet();
+  }
+}
+function free(){acting=false;if(dirty)refresh()}
+const door=(h,p,b='')=>{closeSheet();unparty();paint();$('app').innerHTML=`<div class="empty">${heroSVG}<h1>${h}</h1><p>${p}</p>${b}</div>`};
+function draw(hide){
+  if(!KEY)return door('集章卡','請用家人傳給你的連結打開。');
+  if(denied)return door('連結不對','這個連結打不開集章卡，請家人再傳一次完整的連結。');
+  const kids=alive('kids'),k=kid(),app=$('app');
+  paint(k);
+  if(!ready&&!kids.length){if(net)door('連不上網路','會自動再試，也可以先看看手機的網路。');return}
+  if(!k){
+    app.innerHTML=`<div id="warn" hidden></div><div class="empty">${heroSVG}<h1>集章卡</h1><p>先加一個小朋友，再開第一張卡。</p><button class="big" style="flex:none" data-do="kid">新增小朋友</button></div>`;
+    warn();return;
+  }
+  ui.kid=k.id;
+  const c=k.card,isFull=full(k),n=c?.stamps.length;
+  let pat=ui.pat[k.id];if(!ST[pat]||!isOpen(k,pat))pat=ui.pat[k.id]='star';
+  const sx=$('tray')?.scrollLeft||0,tx=$('tabs')?.scrollLeft||0;
+  app.innerHTML=`<div id="top"><div id="tabs">${kids.map(x=>`<button class="tab" data-do="pick" data-id="${x.id}" aria-pressed="${x===k}" aria-label="${esc(x.name)}">${pic('f-'+x.fruit)}<span>${esc(x.name)}</span></button>`).join('')}<button class="round" data-do="kid" aria-label="新增小朋友">${ico('plus')}</button></div><button class="round" data-do="set" aria-label="家長設定">${ico('gear')}</button></div>
+  <div id="warn" hidden></div>
+  <div id="paper">${c?`<div id="goal"><p>${esc(prizeName(c.reward))}</p><b>${isFull?'集滿了！':`還差 ${c.size-n} 個`}</b><button id="edit" data-do="card">改卡片</button></div><div id="board">${board(k,hide)}</div>`
+   :`<div class="empty">${heroSVG}<p>選好格數和獎品，就可以開始集章。</p><button class="big" style="flex:none" data-do="card" ${ready?'':'disabled'}>開新卡</button></div>`}</div>
+  ${c?`<div id="tray">${[...STAMPS].sort((a,b)=>isOpen(k,b.id)-isOpen(k,a.id)||0).map(s=>isOpen(k,s.id)
+     ?`<button class="ink" data-do="pat" data-id="${s.id}" aria-pressed="${s.id===pat}" aria-label="${s.name}">${pic('s-'+s.id)}</button>`
+     :`<button class="ink lock" data-do="locked" data-id="${s.id}" aria-label="${s.name}，還沒解鎖">${pic('s-'+s.id)}${ico('lock')}</button>`).join('')}</div>
+  <div id="acts"><button class="off" data-do="peel" ${n&&ready?'':'disabled'}>${ico('peel')}扣章</button>${isFull?`<button class="big" data-do="party">${pic(prize(c.reward))}領獎品</button>`:`<button class="big" id="hit" data-do="stamp" ${ready?'':'disabled'}>${pic('s-'+pat)}蓋章</button>`}</div>`:''}`;
+  if($('tray'))$('tray').scrollLeft=sx;$('tabs').scrollLeft=tx;
+  if(k.id+pat!==shown){shown=k.id+pat;for(const q of ['#tray','#tabs']){const box=app.querySelector(q),on=box?.querySelector('[aria-pressed=true]');if(on){const a=box.getBoundingClientRect(),z=on.getBoundingClientRect();if(z.right>a.right-20)box.scrollLeft+=z.right-a.right+40;else if(z.left<a.left)box.scrollLeft-=a.left-z.left+14}}}
+  warn();
+}
+function warn(){
+  const w=$('warn');if(!w)return;
+  const n=queue.length,late=n&&(net||Date.now()-queue[0].n>=2900);
+  const msg=late?`還有 ${n} 個動作沒送出去，${localOK?'先記在這支手機，連上網會自動送。':'會自動再送，先別關掉這一頁。'}`:net?'現在連不上，看到的可能不是最新的。':'';
+  w.innerHTML=ui.notes.map(t=>`<p>${esc(t)}</p>`).join('')+(ui.notes.length?'<button class="link" data-do="seen">知道了</button>':'')+(msg?`<p>${msg}</p>`:'');
+  w.hidden=!w.innerHTML;
+}
+let toastT;
+function toast(msg,undo){
+  const t=$('toast');t.innerHTML=`<span style="padding-right:12px">${esc(msg)}</span>${undo?'<button>復原</button>':''}`;t.hidden=false;
+  if(undo)t.querySelector('button').onclick=()=>{t.hidden=true;undo()};
+  clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,undo?7000:3200);
+}
+
+/* ───────── 蓋章、扣章 ───────── */
+let acting=false;
+async function stamp(){
+  const k=kid();if(acting||!ready||!k.card||full(k))return;
+  acting=true;$('toast').hidden=true;
+  const id=ui.pat[k.id],sid=uid(),calm=still.matches,drop=calm?0:.24;
+  if(op('stamp',{kid:k.id,card:k.card.id,s:sid,p:id})){free();return draw()}
+  const nk=clone(S.kids[k.id]),i=nk.card.stamps.length-1;
+  play.stamp(i+1,nk.card.size,drop);
+  if(!calm){
+    const svg=$('board').firstElementChild,L=layout(nk.card.size),p=L.pts[i],m=svg.getScreenCTM(),lastOne=i===nk.card.size-1;
+    const px=lastOne?p.x+p.r*.5:p.x,py=lastOne?p.y+p.r*.42:p.y,x=m.a*px+m.e,y=m.d*py+m.f;
+    const t=document.createElement('div');t.id='tool';t.innerHTML=toolSVG(id);document.body.append(t);
+    const at=(dy,s,r=0,sy=s)=>`translate(${x-64}px,${y-146+dy}px) rotate(${r}deg) scale(${s},${sy})`;
+    t.style.transformOrigin='64px 146px';
+    t.animate([{transform:at(-190,1.35,-10),opacity:0},{transform:at(-150,1.3,-8),opacity:1,offset:.35},{transform:at(0,1,0),opacity:1}],{duration:240,easing:'cubic-bezier(.6,0,1,.7)',fill:'forwards'});
+    await wait(240);
+    draw();
+    t.animate([{transform:at(0,1)},{transform:at(0,1.1,0,.86)},{transform:at(0,1)}],{duration:150,fill:'forwards'});
+    $('paper').animate([{transform:'none'},{transform:'translateY(7px) rotate(.5deg)'},{transform:'translateY(-3px) rotate(-.3deg)'},{transform:'none'}],{duration:260});
+    for(let a=0;a<9;a++){
+      const d=document.createElement('i'),an=a*.7+.3,len=46+(a*17)%32;d.className='dot';d.style.cssText=`left:${x-5}px;top:${y-5}px;background:${ST[id].c}`;document.body.append(d);
+      d.animate([{transform:'scale(1)'},{transform:`translate(${Math.cos(an)*len}px,${Math.sin(an)*len}px) scale(0)`}],{duration:480,easing:'cubic-bezier(.1,.7,.4,1)'}).onfinish=()=>d.remove();
+    }
+    await wait(150);
+    const at2=S.kids[k.id]?.card?.stamps.findIndex(x=>x.s===sid),g=$('board')?.querySelector(`[data-i="${at2}"] use`);
+    if(g){g.style.transformBox='fill-box';g.style.transformOrigin='center';g.animate([{transform:'scale(1)'},{transform:'scale(1.22)'},{transform:'scale(.96)'},{transform:'scale(1)'}],{duration:380})}
+    t.animate([{transform:at(0,1),opacity:1},{transform:at(-170,1.25,9),opacity:0}],{duration:260,easing:'ease-in',fill:'forwards'}).onfinish=()=>t.remove();
+    await wait(270);
+  }else draw();
+  free();
+  if(full(nk)&&kid()?.id===nk.id&&full(kid())){acting=true;play.party(.25);await wait(250);acting=false;if(full(kid()||{}))party(true);if(dirty)refresh()}
+}
+async function peel(){
+  const k=kid();if(acting||!k.card?.stamps.length)return;
+  acting=true;play.peel();
+  const i=k.card.stamps.length-1,g=$('board').querySelector(`[data-i="${i}"] use`),gone=k.card.stamps[i],to={kid:k.id,card:k.card.id};
+  op('peel',{...to,s:gone.s});
+  if(g&&!still.matches){g.style.transformBox='fill-box';g.style.transformOrigin='center';
+    g.animate([{transform:'none',opacity:1},{transform:'scale(1.15) rotate(12deg)',opacity:1,offset:.35},{transform:'translateY(60%) scale(.3) rotate(60deg)',opacity:0}],{duration:360,easing:'ease-in',fill:'forwards'});await wait(350)}
+  acting=dirty=false;draw();
+  toast('拿掉 1 個章',()=>{if(op('stamp',{...to,s:uid(),p:gone.p}))toast('卡片已經變了，不能復原');draw()});
+}
+
+/* ───────── 集滿 ───────── */
+let partyKid=null;
+function party(quiet){
+  const k=kid();if(!full(k))return;
+  const c=k.card,used=[...new Set(c.stamps.map(x=>x.p))];partyKid=k.id;
+  if(!quiet)play.party(.05);
+  $('party').innerHTML=`<div id="rays"></div>${Array.from({length:22},(_,i)=>`<div class="drop" style="left:${(i*37)%96}%;animation-duration:${3.4+(i*13%20)/10}s;animation-delay:${-(i*29%40)/10+.2}s">${pic('s-'+used[i%used.length])}</div>`).join('')}
+  <div id="prize">${pic(prize(c.reward))}</div><h2>${esc(prizeName(c.reward))}</h2><button class="big" data-do="redeem">已兌換</button><button class="link" data-do="unparty">回去看卡片</button>`;
+  $('party').hidden=false;$('app').inert=true;
+}
+function unparty(){$('party').hidden=true;$('party').innerHTML='';$('app').inert=false}
+function redeem(){
+  const k=kid();if(!full(k))return unparty();
+  const w=k.card.reward,to={kid:k.id,card:k.card.id};
+  if(w.t==='s'&&!k.open.includes(w.id))ui.pat[k.id]=w.id;
+  play.tick();op('redeem',to);unparty();draw();openSheet('card');
+  toast(w.t==='s'?`${prizeName(w)}可以蓋了`:'已兌換',()=>{closeSheet();if(op('unredeem',to))toast('新卡已經開了，不能復原');else ui.kid=to.kid;keep();draw()});
+}
+
+/* ───────── 抽屜：小朋友、卡片、設定 ───────── */
+function openSheet(name,id){
+  const k=kid();
+  if(name==='kid'){
+    const e=id&&S.kids[id],used=alive('kids').map(x=>x.fruit);
+    ui.draft=e?{id,fruit:e.fruit,name:e.name}:{fruit:(FRUITS.find(f=>!used.includes(f.id))||FRUITS[0]).id,name:''};
+  }
+  if(name==='card'){
+    const c=k.card,list=alive('rewards');let pick=null;
+    if(c)pick=c.reward.t==='s'?{t:'s',id:c.reward.id}:{t:'r',id:list.find(r=>r.name===c.reward.name&&r.icon===c.reward.icon)?.id||'now'};
+    else if(!list.length)pick={t:'new'};
+    ui.draft={kid:k.id,card:c?.id||null,size:c?.size||10,pick,icon:'ice',name:GI.ice.name};
+  }
+  if(name==='reward'){const r=S.rewards[id];ui.draft={id,icon:r.icon,name:r.name}}
+  ui.sheet=name;drawSheet(true);
+}
+function closeSheet(){ui.sheet=ui.draft=null;$('sheet').hidden=true;$('sheet').innerHTML='';$('app').inert=false}
+const press=on=>`aria-pressed="${!!on}"`;
+const gifts=d=>`<div class="tiles">${GIFTS.map(g=>`<button type="button" class="tile" data-do="gift" data-id="${g.id}" ${press(g.id===d.icon)}>${pic('g-'+g.id)}${g.name}</button>`).join('')}</div><label for="rname">獎品名字</label><input id="rname" data-f="name" maxlength="14" value="${esc(d.name)}" autocomplete="off" enterkeyhint="done">`;
+const SHEETS={
+  kid(d){
+    const used=alive('kids').filter(x=>x.id!==d.id).map(x=>x.fruit),left=FRUITS.some(f=>!used.includes(f.id));
+    return[d.id?'改小朋友':'新增小朋友',`<h3>選一個水果</h3><div class="tiles">${FRUITS.map(f=>`<button type="button" class="tile" style="background:${f.bg}" data-do="fruit" data-id="${f.id}" ${press(f.id===d.fruit)} ${left&&used.includes(f.id)?'disabled':''}>${pic('f-'+f.id)}${f.name}</button>`).join('')}</div>
+    <label for="kname">名字或代號，不填就叫水果的名字</label><input id="kname" data-f="name" maxlength="10" value="${esc(d.name)}" placeholder="${FR[d.fruit].name}" autocomplete="off" enterkeyhint="done">`,d.id?'存好':'加進來',pic('f-'+d.fruit)];
+  },
+  card(d){
+    const k=S.kids[d.kid],c=k.card,n=c?.stamps.length||0,locked=STAMPS.filter(s=>!isOpen(k,s.id)),p=d.pick||{};
+    const list=alive('rewards').map(r=>({...r}));if(p.id==='now'||(c?.reward.t==='r'&&!list.some(r=>r.name===c.reward.name&&r.icon===c.reward.icon)))list.unshift({id:'now',...c.reward});
+    return[c?'改這張卡':'開新卡',`<h3>幾格${n?`<small>已經蓋 ${n} 個，格數不能比這個少</small>`:''}</h3><div class="sizes">${SIZES.map(s=>`<button type="button" class="tile" data-do="size" data-id="${s}" ${press(s===d.size)} ${s<n?'disabled':''}><i style="grid-template-columns:repeat(${s/5>4?6:5},auto)">${'<b></b>'.repeat(s)}</i>${s}</button>`).join('')}</div>
+    <h3>集滿換什麼</h3><div class="tiles">${list.map(r=>`<button type="button" class="tile" data-do="want" data-t="r" data-id="${r.id}" ${press(p.t==='r'&&p.id===r.id)}>${pic('g-'+r.icon)}${esc(r.name)}</button>`).join('')}<button type="button" class="tile" data-do="want" data-t="new" ${press(p.t==='new')}>${ico('plus')}新獎品</button></div>
+    ${p.t==='new'?`<h3>新獎品的圖<small>會留在清單，大家都能選</small></h3>${gifts(d)}`:''}
+    ${locked.length?`<h3>或是換新的章<small>只有${esc(k.name)}會多這個圖案</small></h3><div class="tiles">${locked.map(s=>`<button type="button" class="tile" data-do="want" data-t="s" data-id="${s.id}" ${press(p.t==='s'&&p.id===s.id)}>${pic('s-'+s.id)}${s.name}</button>`).join('')}</div>`:''}`,c?'存好':'開卡',pic('f-'+k.fruit),!d.pick];
+  },
+  reward(d){return['改獎品',`<h3>圖</h3>${gifts(d)}<p class="note">已經開好的卡不會跟著變。</p>`,'存好',pic('g-'+d.icon)]},
+  set(){
+    const row=(ref,name,act,id)=>`<div class="row">${pic(ref)}<span>${esc(name)}</span><button type="button" class="link" data-do="${act}" data-id="${id}">改</button><button type="button" class="link" data-do="del-${act}" data-id="${id}">刪除</button></div>`;
+    const rs=alive('rewards');
+    return['家長設定',`<h3>小朋友</h3>${alive('kids').map(k=>row('f-'+k.fruit,k.name,'kid',k.id)).join('')}
+    <h3>獎品清單<small>每個小朋友共用</small></h3>${rs.map(r=>row('g-'+r.icon,r.name,'reward',r.id)).join('')||'<p>開卡時加的獎品會出現在這裡。</p>'}
+    <h3>聲音</h3><div class="row"><span>${ui.sound?'開著':'關掉了'}</span><button type="button" class="link" data-do="sound">${ui.sound?'關掉':'打開'}</button></div><p class="note">開著卻沒聲音，看看手機是不是靜音。</p>
+    <h3>家人一起用</h3><button type="button" class="big" style="width:100%" data-do="share">傳連結給家人</button>
+    <p class="note">拿到連結的人不用登入就能看、能蓋章，所以只傳給家人。</p><p class="note">想放到手機桌面：用這個連結打開後，在瀏覽器按分享，選「加入主畫面」。</p>`,'好了',''];
+  },
+};
+function drawSheet(first){
+  const el=$('sheet'),top=$('body')?.scrollTop||0,[title,body,ok,icon,off]=SHEETS[ui.sheet](ui.draft||{});
+  el.className=first?'':'still';el.setAttribute('aria-label',title);
+  el.innerHTML=`<form><header>${icon}<h2>${esc(title)}</h2><button type="button" class="round" data-do="close" aria-label="關閉">${ico('x')}</button></header><div id="body">${body}</div><footer><button class="big" id="ok" ${off?'disabled':''}>${ok}</button></footer></form>`;
+  el.hidden=false;$('app').inert=true;
+  if(!first)$('body').scrollTop=top;
+}
+function submit(){
+  const d=ui.draft,name=(d?.name||'').trim();
+  if(ui.sheet==='kid'){
+    const label=name||FR[d.fruit].name;
+    if(d.id){op('kid_edit',{kid:d.id,fruit:d.fruit,name:label});closeSheet();draw();return openSheet('set')}
+    const id=uid();op('kid_add',{kid:id,born:Date.now(),fruit:d.fruit,name:label});ui.kid=id;keep();closeSheet();draw();return openSheet('card');
+  }
+  if(ui.sheet==='reward'){op('reward_edit',{reward:d.id,icon:d.icon,name:name||GI[d.icon].name});closeSheet();return openSheet('set')}
+  if(ui.sheet==='card'){
+    const k=S.kids[d.kid],p=d.pick;if(!p)return;
+    if(k.gone||(k.card?.id||null)!==d.card){closeSheet();draw();return toast(k.card&&!d.card?'另一支手機先開好卡了':'卡片剛被另一支手機動過，請再看一次')}
+    let w;
+    if(p.t==='s')w={t:'s',id:p.id};
+    else if(p.id==='now')w=k.card.reward;
+    else{
+      let r=p.t==='r'?S.rewards[p.id]:null;
+      if(!r){const nm=name||GI[d.icon].name;r=alive('rewards').find(x=>x.name===nm&&x.icon===d.icon);
+        if(!r){r={id:uid(),born:Date.now(),icon:d.icon,name:nm};op('reward_add',{reward:r.id,born:r.born,icon:r.icon,name:nm})}}
+      w={t:'r',icon:r.icon,name:r.name};
+    }
+    const was=full(k);
+    if(op(d.card?'card_edit':'card_open',{kid:d.kid,card:d.card||uid(),size:d.size,reward:w}))return drawSheet();
+    ui.kid=d.kid;closeSheet();draw();
+    if(!was&&full(kid()))party();
+    return;
+  }
+  closeSheet();
+}
+const swap=(col,id,msg)=>{ // 刪除只做記號，可以復原
+  const set=gone=>op(col==='kids'?'kid_gone':'reward_gone',{[col==='kids'?'kid':'reward']:id,gone});
+  set(true);draw();
+  if(col==='kids'&&!alive('kids').length)closeSheet();else drawSheet();
+  toast(msg,()=>{set(false);draw();if(ui.sheet==='set')drawSheet()});
+};
+const DO={
+  kid:id=>openSheet('kid',id),card:()=>ready&&openSheet('card'),set:()=>openSheet('set'),reward:id=>openSheet('reward',id),close:closeSheet,
+  pick(id){if(acting)return;ui.kid=id;keep();play.tick();$('toast').hidden=true;draw()},
+  pat(id){if(acting)return;ui.pat[ui.kid]=id;keep();play.tick();draw()},
+  locked:id=>toast(`開卡時選「${ST[id].name}」當獎品，集滿就能用`),
+  stamp,peel,party:()=>party(),unparty,redeem,
+  seen(){ui.notes=[];keep();warn()},
+  async share(){
+    const url=location.origin+location.pathname+'?openExternalBrowser=1#f='+KEY; // 參數是給 LINE 的：用手機的瀏覽器開，不用 LINE 裡面的
+    if(navigator.share)try{return await navigator.share({title:'集章卡',url})}catch(e){if(e.name==='AbortError')return}
+    try{await navigator.clipboard.writeText(url);toast('連結複製好了，貼給家人')}catch{prompt('把這個連結傳給家人',url)}
+  },
+  fruit(id){ui.draft.fruit=id;drawSheet()},
+  size(id){ui.draft.size=+id;drawSheet()},
+  gift(id){const d=ui.draft;if(!d.name.trim()||GIFTS.some(g=>g.name===d.name.trim()))d.name=GI[id].name;d.icon=id;drawSheet()},
+  want(id,el){ui.draft.pick={t:el.dataset.t,...(id?{id}:{})};drawSheet()},
+  sound(){ui.sound=!ui.sound;keep();play.tick();drawSheet()},
+  'del-kid':id=>swap('kids',id,`刪掉${S.kids[id].name}了`),
+  'del-reward':id=>swap('rewards',id,`刪掉${S.rewards[id].name}了`),
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled)DO[b.dataset.do]?.(b.dataset.id,b)});
+document.addEventListener('input',e=>{if(e.target.dataset.f&&ui.draft)ui.draft[e.target.dataset.f]=e.target.value});
+document.addEventListener('submit',e=>{e.preventDefault();submit()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('party').hidden)unparty();else if(ui.sheet)closeSheet()}});
+
+/* ───────── 開機：密鑰在網址的 # 後面，瀏覽器不會把它送給任何伺服器 ───────── */
+function boot(){
+  const good=s=>/^[a-z0-9]{32}$/.test(s||'')?s:null;
+  const inURL=location.hash.match(/f=([^&]*)/)?.[1],saved=good((()=>{try{return localStorage.getItem(P+'key')}catch{}})());
+  KEY=inURL!=null?good(inURL):saved;
+  if(inURL!=null&&!KEY){KEY='-';denied=true;return draw()}
+  if(!KEY)return draw();
+  // 網址一直留著密鑰：加到主畫面的圖示記的是網址，和瀏覽器的記憶是分開的
+  if(inURL==null)history.replaceState(null,'',location.pathname+location.search+'#f='+KEY);
+  NS=P+KEY.slice(0,6)+'.';
+  const b=get_(NS+'base'),u=get_(NS+'ui');
+  if(b?.kids)base=b;
+  if(u)Object.assign(ui,u);
+  loadOps();rebuild();
+  if(b?.kids)ready=true;               // 開過的手機沒網路也能看、能蓋
+  draw();sync();
+}
+addEventListener('hashchange',()=>location.reload());
+boot();
+})();
