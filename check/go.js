@@ -1,0 +1,5 @@
+const T=(...q)=>q.forEach(x=>document.querySelector(x).click()),kidRow='#sheet [data-do=kid][data-id=k1]';
+setTimeout(()=>({set:()=>T('#set'),set4:()=>T('#set'),off:()=>T('#set','[role=switch]'),end:()=>{T('#set');document.querySelector('#body').scrollTop=9999},more:()=>T('#set','[data-do=more]'),rewards:()=>T('#set','[data-do=rewards]'),reward:()=>T('#set','[data-do=rewards]','[data-do=reward]'),
+ add:()=>T('#set','[data-do=rewards]','[data-do=reward][data-id=""]'),none:()=>T('#set','[data-do=rewards]'),newkid:()=>T('#set','[data-do=kid][data-id=""]'),
+ kid:()=>T('#set',kidRow),del:()=>T('#set',kidRow,'[data-do=del-kid]'),deleted:()=>T('#set',kidRow,'[data-do=del-kid]','#ok'),edit:()=>T('#edit'),
+ first:()=>T('.empty [data-do=card]'),firsts:()=>T('.empty [data-do=card]','[data-do=tab][data-id=s]'),later:()=>T('.empty [data-do=card]'),laters:()=>T('.empty [data-do=card]','[data-do=tab][data-id=s]','[data-id=rocket]'),latern:()=>T('.empty [data-do=card]','[data-t=new]')}[STEP])?.(),400);
