@@ -472,12 +472,13 @@ const SHEETS={
   set(){
     const row=(ref,name,act,id)=>`<div class="row">${pic(ref)}<span>${esc(name)}</span><button type="button" class="link" data-do="${act}" data-id="${id}">改</button><button type="button" class="link" data-do="del-${act}" data-id="${id}">刪除</button></div>`;
     const rs=alive('rewards');
-    return['家長設定',`<h3>小朋友</h3>${alive('kids').map(k=>row('f-'+k.fruit,k.name,'kid',k.id)).join('')}
+    return['家長設定',`<h3>家人一起用</h3><button type="button" class="big" style="width:100%" data-do="share">傳連結給家人</button>
+    <p class="note">拿到連結就能看、能蓋章，只傳給家人。弄丟了找不回來，自己也留一份。</p>
+    <h3>小朋友</h3>${alive('kids').map(k=>row('f-'+k.fruit,k.name,'kid',k.id)).join('')}
     <button type="button" class="big alt" style="width:100%;margin-top:12px" data-do="kid">${ico('plus')}新增小朋友</button>
     <h3>獎品清單<small>每個小朋友共用</small></h3>${rs.map(r=>row('g-'+r.icon,r.name,'reward',r.id)).join('')||'<p>開卡時加的獎品會出現在這裡。</p>'}
     <h3>聲音</h3><div class="row"><span>${ui.sound?'開著':'關掉了'}</span><button type="button" class="link" data-do="sound">${ui.sound?'關掉':'打開'}</button></div><p class="note">開著卻沒聲音，看看手機是不是靜音。</p>
-    <h3>家人一起用</h3><button type="button" class="big" style="width:100%" data-do="share">傳連結給家人</button>
-    <p class="note">拿到連結的人不用登入就能看、能蓋章，所以只傳給家人。弄丟了找不回來，自己也留一份。</p><p class="note">想放到手機桌面：用這個連結打開後，在瀏覽器按分享，選「加入主畫面」。</p>
+    <h3>放到手機桌面</h3><p class="note" style="margin-top:0">用你家的連結打開後，在瀏覽器按分享，選「加入主畫面」。</p>
     <h3>分享給別的家庭</h3><button type="button" class="big alt" style="width:100%" data-do="tell">分享這個網站</button>
     <p class="note">對方會開自己的一家，看不到你家的章。請用這個按鈕，不要用瀏覽器的分享，那會把你家的連結傳出去。</p>
     <h3>資料放在哪裡</h3><p class="note" style="margin-top:0">${storeNote}</p>`,'好了',''];
