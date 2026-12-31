@@ -572,7 +572,7 @@ const SHEETS={
     <div class="gap"></div>${line('rewards','','','獎品清單',n?n+' 個':'還沒有')}
     <button type="button" class="row" role="switch" aria-checked="${ui.sound}" data-do="sound"><span>聲音</span><i class="sw"></i></button>
     ${twoLine('tell','分享給別的家庭','只傳網址，不會傳出你家的家庭碼')}
-    ${fams().length?twoLine('switch','換一家','這支手機改看另一家的卡，或建立新的'):''}`,'','']; // 改了就生效，不用儲存：按 ✕ 或點外面關掉
+    ${fams().length?twoLine('switch','換一家','看另一家的卡，或建立新的'):''}`,'','']; // 改了就生效，不用儲存：按 ✕ 或點外面關掉
   },
   rewards(){const rs=alive('rewards');return['獎品清單',`<p class="lead">${rs.length?'這些是開新卡時可以選的獎品。':'這裡放開新卡時可以選的獎品。'}</p>${rs.map(r=>line('reward',r.id,pic('g-'+r.icon),r.name)).join('')}${addRow('reward','新增獎品')}`,'','']},
   del(d){const x=S[d.col][d.id];return[`刪除${x.name}？`,`<p>${d.col==='kids'?`${esc(x.name)}的卡片和章會一起刪掉。`:'開新卡時就選不到了。已經開好的卡不會變。'}</p><button type="button" class="big alt keep" data-do="back">不要刪</button>`,'刪除',pic(d.col==='kids'?'f-'+x.fruit:'g-'+x.icon)]},
