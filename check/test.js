@@ -2,7 +2,7 @@
 const out=[],wait=ms=>new Promise(r=>setTimeout(r,ms)),say=(n,v,x='')=>{out.push((v?'ok   ':'FAIL ')+n+(v?'':' '+JSON.stringify(x)));o.textContent=out.join('\n')};
 const H={320:568,375:640,402:662,430:740};
 async function run(w){
-  const f=document.createElement('iframe');f.style.border=0;f.width=w;f.height=H[w];f.src='app.html?s=test';document.getElementById('f').replaceChildren(f);await new Promise(r=>f.onload=r);await wait(700);
+  const f=document.createElement('iframe');f.style.border=0;f.width=w;f.height=H[w];f.src='app.html?s=test&v='+Date.now();document.getElementById('f').replaceChildren(f);await new Promise(r=>f.onload=r);await wait(700);
   const W=f.contentWindow,D=W.document,$=s=>D.querySelector(s),T=s=>{const e=$(s);if(!e)throw Error('沒有 '+s);e.click()},box=s=>$(s).getBoundingClientRect(),h2=()=>$('#sheet h2').textContent,N=n=>w+' '+n;
   const ptr=(t,e,y)=>e.dispatchEvent(new W.PointerEvent(t,{bubbles:true,pointerId:1,clientX:w/2,clientY:y,isPrimary:true,pointerType:'touch'}));
   const same=new Set,mark=()=>{const a=box('#sheet form'),x=box('[data-do=close]'),u=$('.up');same.add([a.top,a.height,x.left,x.top].map(Math.round).join())};
