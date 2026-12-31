@@ -397,8 +397,8 @@ function warn(){
   w.hidden=!w.innerHTML;
 }
 let toastT;
-function toast(msg,undo){
-  const t=$('toast');t.innerHTML=`<span style="padding-right:12px">${esc(msg)}</span>${undo?'<button>復原</button>':''}`;t.hidden=false;
+function toast(msg,undo,word='復原'){
+  const t=$('toast');t.innerHTML=`<span style="padding-right:12px">${esc(msg)}</span>${undo?`<button>${word}</button>`:''}`;t.hidden=false;
   if(undo)t.querySelector('button').onclick=()=>{t.hidden=true;undo()};
   clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,undo?7000:3200);
 }
@@ -455,9 +455,9 @@ function party(quiet){
   if(!quiet)play.party(.05);
   $('party').innerHTML=`<div id="rays"></div>${Array.from({length:22},(_,i)=>`<div class="drop" style="left:${(i*37)%96}%;animation-duration:${3.4+(i*13%20)/10}s;animation-delay:${-(i*29%40)/10+.2}s">${pic('s-'+used[i%used.length])}</div>`).join('')}
   <div id="prize">${pic(prize(c.reward))}</div><h2>${esc(prizeName(c.reward))}</h2><button class="big" data-do="redeem">已兌換</button><button class="link" data-do="unparty">回去看卡片</button>`;
-  $('party').hidden=false;$('app').inert=true;
+  $('party').hidden=false;$('app').inert=true;lineUp();
 }
-function unparty(){$('party').hidden=true;$('party').innerHTML='';$('app').inert=false}
+function unparty(){$('party').hidden=true;$('party').innerHTML='';$('app').inert=false;lineUp()}
 function redeem(){
   const k=kid();if(!full(k))return unparty();
   const w=k.card.reward,to={kid:k.id,card:k.card.id};
@@ -480,23 +480,77 @@ function openSheet(name,id){
     if(!list.length)picks.r||={t:'new'};
     ui.draft={kid:k.id,card:c?.id||null,size:c?.size||10,tab:c?.reward.t==='s'?'s':'r',picks,icon:'ice',name:GI.ice.name};
   }
-  if(name==='reward'){const r=S.rewards[id];ui.draft={id,icon:r.icon,name:r.name}}
+  if(name==='reward'){const r=S.rewards[id];ui.draft=r?{id,icon:r.icon,name:r.name}:{id:null,icon:null,name:''}}
   if(name==='del')ui.draft={col:id.col,id:id.id,from:ui.sheet,was:ui.draft};
-  ui.sheet=name;drawSheet(true);
+  if(name==='text')ui.draft={text:id,from:ui.sheet};
+  if(LIST.includes(name))ui.draft=null;
+  show(name);
 }
-const LIST=['set','rewards','more'];                                  // 沒有東西要存的畫面：點外面就關
-const UP={rewards:'set',more:'set',reward:'rewards',kid:'set'};       // 左上角的箭頭回哪裡
-function goBack(){const d=ui.draft;if(ui.sheet!=='del')return openSheet(UP[ui.sheet]);ui.sheet=d.from;ui.draft=d.was;drawSheet(true)} // 不刪：改到一半的字還在
-function closeSheet(){ui.sheet=ui.draft=null;$('sheet').hidden=true;$('sheet').innerHTML='';$('app').inert=false}
+/* 設定和從它打開的每一頁（flow）是同一個抽屜：上緣和 ✕ 不動，只有內容左右滑。
+   其他畫面（開新卡、剛建好的家庭碼）各自從下面升起來。 */
+const LIST=['set','rewards','more'];                                  // 沒有東西要存的畫面
+const UP={rewards:'set',more:'set',reward:'rewards',kid:'set'};       // 往回一層是哪裡
+const DEEP={set:1,rewards:2,more:2,kid:2,reward:3};
+let tops={},deep=0;                                                   // 每一頁捲到哪裡、現在第幾層
+function depth(){ // 0 = 沒有打開東西；手機的「返回」一次退一層
+  const n=ui.sheet,d=ui.draft;
+  if(!n)return $('party').hidden?0:1;
+  return n==='del'?DEEP[d.from]+1:n==='text'?d.from?2:1:ui.flow?DEEP[n]:1;
+}
+function show(name,flow=false,quick=false){
+  const was=ui.sheet,had=was&&ui.flow,old=deep;
+  if(was)tops[was]=$('body')?.scrollTop||0;
+  ui.flow=flow||name==='set'||!!had&&name!=='card'&&name!=='tip';
+  ui.sheet=name;deep=depth();
+  const back=had&&ui.flow&&deep<old;
+  drawSheet({way:quick||!(had&&ui.flow)?0:back?-1:1,top:back?tops[name]||0:0});
+  lineUp();
+}
+// 改了還沒存就離開：照樣離開，但說一聲，按一下就回到剛才那頁，改的都在
+function leave(go){
+  const gone=ui.sheet==='del'?{name:ui.draft.from,draft:ui.draft.was}:{name:ui.sheet,draft:ui.draft},flow=ui.flow;
+  go();
+  if(gone.draft?.touched&&ui.sheet!==gone.name)toast('剛才改的沒有存',()=>{ui.draft=gone.draft;show(gone.name,flow)},'回去改');
+}
+function goBack(quick){
+  const n=ui.sheet,d=ui.draft;
+  if(n==='del'){ui.draft=d.was;return show(d.from,false,quick)} // 不刪：改到一半的字還在
+  if(n==='text'&&d.from){ui.draft=null;return show(d.from,false,quick)}
+  if(!ui.flow||n==='set')return leave(()=>closeSheet(!quick));
+  leave(()=>{ui.draft=null;show(UP[n],false,quick)});
+}
+const shut=y=>leave(()=>closeSheet(true,y));
+const hush=n=>{n.querySelectorAll('[id],[data-do]').forEach(e=>{e.removeAttribute('id');delete e.dataset.do});n.inert=true}; // 正要滑走的舊畫面：不能按、也不佔名字
+function glide(el,frames,ms,done){ // 動畫；不想看動畫的人直接到終點
+  let once=()=>{once=()=>{};done?.()};
+  if(still.matches)return once();
+  const a=el.animate(frames,{duration:ms,easing:'cubic-bezier(.25,.8,.3,1)'});a.onfinish=()=>once();setTimeout(()=>once(),ms+120);
+  return a;
+}
+let bye=null;
+function closeSheet(slow,y=0){
+  const el=$('sheet'),form=el.querySelector('form');
+  ui.sheet=ui.draft=null;ui.flow=false;tops={};deep=0;$('app').inert=!$('party').hidden;document.documentElement.classList.remove('lock');lineUp();
+  if(el.hidden||bye){if(!slow)bye?.();return}
+  if(document.activeElement&&el.contains(document.activeElement))document.activeElement.blur();
+  const clear=()=>{bye=null;el.hidden=true;el.innerHTML='';el.className='';el.style.cssText=''};
+  if(!slow||!form)return clear();
+  hush(form);el.classList.add('bye');
+  const a=glide(el,[{backgroundColor:getComputedStyle(el).backgroundColor},{backgroundColor:'transparent'}],220);
+  bye=()=>{a?.cancel?.();clear()};
+  form.style.transform='translateY(100%)';
+  glide(form,[{transform:`translateY(${y}px)`},{transform:'translateY(100%)'}],220,()=>bye?.());
+}
 const press=on=>`aria-pressed="${!!on}"`;
 const gifts=d=>`<div class="tiles">${GIFTS.map(g=>`<button type="button" class="tile" data-do="gift" data-id="${g.id}" ${press(g.id===d.icon)}>${pic('g-'+g.id)}${g.name}</button>`).join('')}</div><label for="rname">獎品名字</label><input id="rname" data-f="name" maxlength="14" value="${esc(d.name)}" autocomplete="off" enterkeyhint="done">`;
-const line=(act,id,icon,text,sub='')=>`<button type="button" class="row" data-do="${act}" data-id="${id}">${icon}<span>${esc(text)}</span>${sub?`<small>${sub}</small>`:''}${act==='kid'&&!id?'':ico('more').replace('<svg','<svg class="go"')}</button>`;
+const line=(act,id,icon,text,sub='')=>`<button type="button" class="row" data-do="${act}" data-id="${id}">${icon}<span>${esc(text)}</span>${sub?`<small>${sub}</small>`:''}${act!=='kid'&&act!=='reward'?ico('more').replace('<svg','<svg class="go"'):id?'<u>修改</u>':''}</button>`;
+const addRow=(act,text)=>line(act,'',ico('plus').replace('<svg','<svg class="add"'),text);
 const delRow=(name,what,id)=>`<button type="button" class="row del" data-do="del-${what}" data-id="${id}"><span>刪除${esc(name)}</span>${ico('more').replace('<svg','<svg class="go"')}</button>`;
 const SHEETS={
   kid(d){
     const used=alive('kids').filter(x=>x.id!==d.id).map(x=>x.fruit),left=FRUITS.some(f=>!used.includes(f.id));
-    return[d.id?'改小朋友':'新增小朋友',`<h3>選一個水果</h3><div class="tiles">${FRUITS.map(f=>`<button type="button" class="tile" style="background:${f.bg}" data-do="fruit" data-id="${f.id}" ${press(f.id===d.fruit)} ${left&&used.includes(f.id)?'disabled':''}>${pic('f-'+f.id)}${f.name}</button>`).join('')}</div>
-    <label for="kname">小名或代號，不填就叫水果的名字</label><input id="kname" data-f="name" maxlength="10" value="${esc(d.name)}" placeholder="${FR[d.fruit].name}" autocomplete="off" enterkeyhint="done">${d.id?delRow(S.kids[d.id].name,'kid',d.id):''}`,d.id?'存好':'加進來',pic('f-'+d.fruit)];
+    return[d.id?'修改小朋友':'新增小朋友',`<h3>選一個水果當代表</h3><div class="tiles">${FRUITS.map(f=>`<button type="button" class="tile" style="background:${f.bg}" data-do="fruit" data-id="${f.id}" ${press(f.id===d.fruit)} ${left&&used.includes(f.id)?'disabled':''}>${pic('f-'+f.id)}${f.name}</button>`).join('')}</div>
+    <label for="kname">小名或代號，不填就叫水果的名字</label><input id="kname" data-f="name" maxlength="10" value="${esc(d.name)}" placeholder="${FR[d.fruit].name}" autocomplete="off" enterkeyhint="done">${d.id?delRow(S.kids[d.id].name,'kid',d.id):''}`,d.id?'存好':'新增',pic('f-'+d.fruit)];
   },
   card(d){
     const k=S.kids[d.kid],c=k.card,n=c?.stamps.length||0,locked=STAMPS.filter(s=>!isOpen(k,s.id)),tab=locked.length?d.tab:'r',p=d.picks[tab]||{};
@@ -509,21 +563,21 @@ const SHEETS={
      :`<div class="tiles">${list.map(r=>`<button type="button" class="tile" data-do="want" data-t="r" data-id="${r.id}" ${press(p.t==='r'&&p.id===r.id)}>${pic('g-'+r.icon)}${esc(r.name)}</button>`).join('')}<button type="button" class="tile" data-do="want" data-t="new" ${press(p.t==='new')}>${ico('plus')}新獎品</button></div>
     ${p.t==='new'?`<h3>新獎品的圖<small>會留在清單，大家都能選</small></h3>${gifts(d)}`:''}`}`,p.t?c?'存好':'開卡':tab==='s'?'先選圖案':'先選獎品',pic('f-'+k.fruit),!p.t];
   },
-  reward(d){return['改獎品',`${gifts(d)}<p class="note">已經開好的卡不會跟著變。</p>${delRow(S.rewards[d.id].name,'reward',d.id)}`,'存好',pic('g-'+d.icon)]},
+  reward(d){return[d.id?'修改獎品':'新增獎品',`<h3>選一個圖</h3>${gifts(d)}<p class="note">${d.id?'已經開好的卡不會跟著變。':'加到清單後，開新卡時就能選。'}</p>${d.id?delRow(S.rewards[d.id].name,'reward',d.id):''}`,d.id?'存好':d.icon?'新增':'先選圖',d.icon?pic('g-'+d.icon):'',!d.icon]},
   set(){
     const c=codeOf(KEY),n=alive('rewards').length;
     return['設定',`<h3>家庭碼</h3>${c?`<div class="code"><span>${showCode(c)}</span></div><button type="button" class="big" style="width:100%" data-do="copy" data-id="${c}">複製家庭碼和網址</button>
     <p class="note">有這組碼就能蓋章，只給家人。</p>`:'<p>你家還沒有家庭碼，請跟做這個網站的人說一聲。</p>'}
-    <h3>小朋友</h3>${alive('kids').map(k=>line('kid',k.id,pic('f-'+k.fruit),k.name)).join('')}${line('kid','',ico('plus').replace('<svg','<svg class="add"'),'新增小朋友')}
+    <h3>小朋友</h3>${alive('kids').map(k=>line('kid',k.id,pic('f-'+k.fruit),k.name)).join('')}${addRow('kid','新增小朋友')}
     <div class="gap"></div>${line('rewards','','','獎品清單',n?n+' 個':'還沒有')}
     <button type="button" class="row" role="switch" aria-checked="${ui.sound}" data-do="sound"><span>聲音</span><i class="sw"></i></button>
     ${line('more','','','更多','主畫面、分享、換一家')}`,'','']; // 改了就生效，不用儲存：按 ✕ 或點外面關掉
   },
-  rewards(){return['獎品清單',alive('rewards').map(r=>line('reward',r.id,pic('g-'+r.icon),r.name)).join('')+`<p class="note">${alive('rewards').length?'每個小朋友共用。開新卡時可以加新的。':'開新卡時加的獎品會出現在這裡。'}</p>`,'','']},
-  more(){return['更多',`<h3>加入主畫面</h3><p class="note">在瀏覽器按分享，選「加入主畫面」。第一次從主畫面打開，可能要再輸入一次家庭碼。</p>
+  rewards(){const rs=alive('rewards');return['獎品清單',`<p class="lead">${rs.length?'這些是開新卡時可以選的獎品。':'這裡放開新卡時可以選的獎品。'}</p>${rs.map(r=>line('reward',r.id,pic('g-'+r.icon),r.name)).join('')}${addRow('reward','新增獎品')}`,'','']},
+  more(){return['更多',`<h3>加入主畫面</h3><p class="note">加了就能像 App 一樣打開。在瀏覽器按分享，選「加入主畫面」。第一次從主畫面打開，可能要再輸入一次家庭碼。</p>
     <h3>分享給別的家庭</h3><button type="button" class="big alt" style="width:100%" data-do="tell">分享這個網站</button><p class="note">對方會有自己的家庭碼，看不到你家的章。</p>
-    ${fams().length?'<h3>換一家</h3><button type="button" class="link" style="padding:0" data-do="switch">換一家，或建立新的集章卡</button>':''}
-    <h3>沒有聲音</h3><p class="note">聲音開著卻沒聲音，看看手機是不是靜音。</p>
+    ${fams().length?'<h3>換一家</h3><p class="note">這支手機要看另一家的卡，才會用到。</p><button type="button" class="link" style="padding:0" data-do="switch">換一家，或建立新的集章卡</button>':''}
+    <h3>沒有聲音的時候</h3><p class="note">聲音開著卻沒聲音，看看手機是不是靜音。</p>
     <h3>資料放在哪裡</h3><p class="note">${storeNote}</p>`,'','']},
   del(d){const x=S[d.col][d.id];return[`刪除${x.name}？`,`<p>${d.col==='kids'?`${esc(x.name)}的卡片和章會一起刪掉。`:'開新卡時就選不到了。已經開好的卡不會變。'}</p><button type="button" class="big alt keep" data-do="back">不要刪</button>`,'刪除',pic(d.col==='kids'?'f-'+x.fruit:'g-'+x.icon)]},
   text(d){return['自己複製一下',`<p>這個瀏覽器不讓網頁直接複製。長按下面的字，選「全選」再按「拷貝」。</p><textarea id="plain" rows="8" readonly>${esc(d.text)}</textarea>`,'好了','']},
@@ -535,21 +589,94 @@ const SHEETS={
     <p class="note">之後按右上角的「設定」，也看得到這組碼。</p>`,'留好了，開始用',''];
   },
 };
-$('sheet').addEventListener('click',e=>{if(e.target===$('sheet')&&LIST.includes(ui.sheet))closeSheet()}); // 其他畫面可能改到一半，點外面不關
-function drawSheet(first){
-  const el=$('sheet'),top=$('body')?.scrollTop||0,[title,body,ok,icon,off]=SHEETS[ui.sheet](ui.draft||{});
-  const up=ui.sheet==='del'||UP[ui.sheet]&&(ui.sheet!=='kid'||ui.draft.id);
-  el.className=(first&&el.hidden?'':'still')+(LIST.includes(ui.sheet)?' peek':'')+' at-'+ui.sheet;el.setAttribute('aria-label',title);
-  el.innerHTML=`<form><header>${up?`<button type="button" class="round up" data-do="back" aria-label="回上一頁">${ico('back')}</button>`:''}${icon}<h2>${esc(title)}</h2><button type="button" class="round" data-do="close" aria-label="關閉">${ico('x')}</button></header><div id="body">${body}</div>${ok?`<footer><button class="big" id="ok" ${off?'disabled':''}>${ok}</button></footer>`:''}</form>`;
-  el.hidden=false;$('app').inert=true;
-  if(!first)$('body').scrollTop=top;
+$('sheet').addEventListener('click',e=>{if(e.target===$('sheet')&&ui.flow)shut()}); // 開新卡選到一半，點外面不關
+// 同一頁有變動：只改不一樣的地方，按鈕、捲到的位置、打到一半的字都留著
+function morph(a,b){
+  if(a.nodeName!==b.nodeName)return a.replaceWith(b);
+  if(a.nodeType!==1){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;return}
+  for(const{name}of[...a.attributes])if(!b.hasAttribute(name))a.removeAttribute(name);
+  for(const{name,value}of b.attributes)if(a.getAttribute(name)!==value)a.setAttribute(name,value);
+  if(a.nodeName==='INPUT'){const v=b.getAttribute('value')||'';if(a.value!==v)a.value=v}
+  const x=[...a.childNodes],y=[...b.childNodes];
+  y.forEach((n,i)=>x[i]?morph(x[i],n):a.append(n));x.slice(y.length).forEach(n=>n.remove());
 }
+function drawSheet(go){ // go = 換到這一頁：way 1 往裡、-1 往回、0 不滑；沒給 = 同一頁更新
+  const el=$('sheet'),[title,body,ok,icon,off]=SHEETS[ui.sheet](ui.draft||{});
+  if(go)bye?.();
+  const fresh=el.hidden||go&&el.classList.contains('flow')!==ui.flow,box=document.createElement('template');
+  box.innerHTML=`<div class="pg at-${ui.sheet}"><div id="body" class="bd">${body}</div>${ok?`<footer><button class="big" id="ok" ${off?'disabled':''}>${ok}</button></footer>`:''}</div>`;
+  if(fresh)el.innerHTML=`<form><header><button type="button" class="round up" data-do="back" aria-label="回上一頁">${ico('back')}</button><span class="ic"></span><h2></h2><button type="button" class="round" data-do="close" aria-label="關閉">${ico('x')}</button></header><div id="pages"></div></form>`;
+  el.className=ui.flow?'flow':'';el.setAttribute('aria-label',title);
+  const head=el.querySelector('header'),ic=head.querySelector('.ic'),h=head.querySelector('h2'),pages=$('pages'),next=box.content.firstChild,cur=[...pages.children].at(-1);
+  head.querySelector('.up').hidden=!ui.flow||ui.sheet==='set';
+  if(ic.dataset.is!==icon){ic.innerHTML=icon;ic.dataset.is=icon}
+  if(h.textContent!==title){h.textContent=title;if(go?.way)glide(h,[{opacity:0},{opacity:1}],200)}
+  el.hidden=false;$('app').inert=true;document.documentElement.classList.add('lock');
+  if(!go&&cur)return morph(cur,next);
+  if(cur?.contains(document.activeElement))document.activeElement.blur(); // 收鍵盤
+  [...pages.children].slice(0,-1).forEach(n=>n.remove());
+  if(cur)hush(cur);pages.append(next);
+  next.firstChild.scrollTop=go?.top||0;fit();
+  if(!cur)return;
+  if(!go?.way)return cur.remove();
+  const inn=go.way>0;(inn?next:cur).classList.add('over');
+  glide(cur,[{transform:'none'},{transform:`translateX(${inn?-28:100}%)`}],260,()=>{cur.remove();next.classList.remove('over')});
+  cur.style.transform=`translateX(${inn?-28:100}%)`;
+  glide(next,[{transform:`translateX(${inn?100:-28}%)`},{transform:'none'}],260);
+}
+// 按住上面那條往下拉就關掉；清單自己的捲動不受影響
+{
+  let y0=null,y=0,t0=0;const form=()=>$('sheet').querySelector('form');
+  const end=e=>{
+    if(y0==null)return;const f=form(),fast=y/Math.max(1,e.timeStamp-t0)>.6&&y>40;y0=null;if(!f||!ui.flow)return;
+    if(e.type==='pointerup'&&(y>110||fast))return shut(y);
+    f.style.transform='';if(y)glide(f,[{transform:`translateY(${y}px)`},{transform:'none'}],200);
+  };
+  $('sheet').addEventListener('pointerdown',e=>{const h=e.target.closest('header');if(!h||!ui.flow||bye||e.target.closest('button'))return;y0=e.clientY;y=0;t0=e.timeStamp;try{h.setPointerCapture(e.pointerId)}catch{}});
+  $('sheet').addEventListener('pointermove',e=>{if(y0==null)return;y=Math.max(0,e.clientY-y0);const f=form();if(f&&ui.flow)f.style.transform=y?`translateY(${y}px)`:''});
+  for(const n of ['pointerup','pointercancel'])$('sheet').addEventListener(n,end);
+}
+// 鍵盤打開時，抽屜只用鍵盤上面那一塊：標題、✕ 和正在打的那格都看得到
+const vv=window.visualViewport;
+function fit(){
+  const el=$('sheet'),up=!!vv&&!el.hidden&&!bye&&vv.scale<1.05&&document.documentElement.clientHeight-vv.height>160;
+  if(!up){if(el.style.height)el.style.cssText='';return}
+  el.style.cssText=`top:${vv.offsetTop}px;height:${vv.height}px;bottom:auto`;
+  const i=document.activeElement,b=$('body');
+  if(b?.contains(i)&&i.matches('input')){const a=i.getBoundingClientRect(),z=b.getBoundingClientRect();if(a.bottom>z.bottom-10)b.scrollTop+=a.bottom-z.bottom+10;else if(a.top<z.top+6)b.scrollTop-=z.top-a.top+6}
+}
+vv?.addEventListener('resize',fit);vv?.addEventListener('scroll',fit);
+
+/* ───────── 手機的「返回」：從左邊滑、或 Android 的返回鍵 ─────────
+   一次退一層，退到沒有東西開著才離開網站。歷史紀錄裡只記第幾層，網址不變，也不放家庭碼。 */
+let going=0,due=false;
+const at=()=>history.state?.sc|0;
+function lineUp(){if(due)return;due=true;Promise.resolve().then(()=>{due=false;settle()})} // 一口氣換好幾個畫面時，只看最後停在哪一層
+function settle(){
+  if(going)return;
+  const want=depth();let h=at();
+  try{
+    while(h<want)history.pushState({sc:++h},'');
+    if(h>want){going=setTimeout(()=>{going=0},1500);history.go(want-h)}
+  }catch{} // 瀏覽器不給改紀錄：照樣能用，只是返回會離開
+}
+addEventListener('popstate',e=>{
+  if(going){clearTimeout(going);going=0;return settle()} // 是我們自己退的
+  for(let n=depth()-at();n>0&&depth()>at();n--)ui.sheet?goBack(e.hasUAVisualTransition||n>1):unparty();
+  settle();
+});
 function submit(){
   const d=ui.draft,name=(d?.name||'').trim();
   if(ui.sheet==='kid'){
     const label=name||FR[d.fruit].name;
-    if(d.id){op('kid_edit',{kid:d.id,fruit:d.fruit,name:label});closeSheet();draw();return openSheet('set')}
+    if(d.id){op('kid_edit',{kid:d.id,fruit:d.fruit,name:label});draw();return openSheet('set')}
     const id=uid();op('kid_add',{kid:id,born:Date.now(),fruit:d.fruit,name:label});ui.kid=id;keep();closeSheet();draw();return openSheet('card');
+  }
+  if(ui.sheet==='reward'&&!d.id){ // 只加到清單，不開卡
+    if(!d.icon)return;
+    const nm=name||GI[d.icon].name,had=alive('rewards').some(x=>x.name===nm&&x.icon===d.icon);
+    if(!had)op('reward_add',{reward:uid(),born:Date.now(),icon:d.icon,name:nm});
+    openSheet('rewards');return had?toast(`清單裡已經有${nm}了`):undefined;
   }
   if(ui.sheet==='reward'){op('reward_edit',{reward:d.id,icon:d.icon,name:name||GI[d.icon].name});return openSheet('rewards')}
   if(ui.sheet==='del'){wipe(d);return}
@@ -572,8 +699,8 @@ function submit(){
     return;
   }
   if(ui.sheet==='tip'){ui.tip=false;keep()}
-  const back=ui.sheet==='text'&&d.from;
-  closeSheet();if(back)openSheet(back);
+  if(ui.sheet==='text'&&d.from)return goBack();
+  closeSheet(true);
 }
 function wipe({col,id}){ // 刪除只做記號，可以復原
   const set=gone=>op(col==='kids'?'kid_gone':'reward_gone',{[col==='kids'?'kid':'reward']:id,gone});
@@ -589,14 +716,14 @@ async function copy(text,msg){
     t.remove();
   }
   if(ok)return toast(msg);
-  const from=ui.sheet;openSheet('text');ui.draft={text,from};drawSheet(true); // 瀏覽器不給複製：把字攤開讓人自己選
+  openSheet('text',text); // 瀏覽器不給複製：把字攤開讓人自己選
 }
 async function send(url,msg){
   if(navigator.share)try{return await navigator.share({title:'集章卡',url})}catch(e){if(e.name==='AbortError')return}
   return copy(url,msg);
 }
 const DO={
-  kid:id=>openSheet('kid',id),card:()=>ready&&openSheet('card'),set:()=>openSheet('set'),reward:id=>openSheet('reward',id),rewards:()=>openSheet('rewards'),more:()=>openSheet('more'),back:goBack,close:closeSheet,
+  kid:id=>openSheet('kid',id),card:()=>ready&&openSheet('card'),set:()=>openSheet('set'),reward:id=>openSheet('reward',id),rewards:()=>openSheet('rewards'),more:()=>openSheet('more'),back:()=>goBack(),close:()=>shut(),
   pick(id){if(acting)return;ui.kid=id;keep();play.tick();$('toast').hidden=true;draw()},
   pat(id){if(acting)return;ui.pat[ui.kid]=id;keep();play.tick();draw()},
   locked:id=>toast(`開卡時選「${ST[id].name}」當獎品，集滿就能用`),
@@ -607,21 +734,22 @@ const DO={
   gate(at){gate={at};draw()},
   create,enter:id=>enter(id),
   switch(){if(!acting){out();gate={at:'ask'};draw()}}, // 去選別家
-  fruit(id){ui.draft.fruit=id;drawSheet()},
-  size(id){ui.draft.size=+id;drawSheet()},
-  gift(id){const d=ui.draft;if(!d.name.trim()||GIFTS.some(g=>g.name===d.name.trim()))d.name=GI[id].name;d.icon=id;drawSheet()},
+  fruit(id){ui.draft.fruit=id;ui.draft.touched=true;drawSheet()},
+  size(id){ui.draft.size=+id;ui.draft.touched=true;drawSheet()},
+  gift(id){const d=ui.draft;if(!d.name.trim()||GIFTS.some(g=>g.name===d.name.trim()))d.name=GI[id].name;d.icon=id;d.touched=true;drawSheet()},
   tab(id){ui.draft.tab=id;drawSheet()},
-  want(id,el){const t=el.dataset.t;ui.draft.picks[t==='s'?'s':'r']={t,...(id?{id}:{})};drawSheet()},
+  want(id,el){const t=el.dataset.t;ui.draft.picks[t==='s'?'s':'r']={t,...(id?{id}:{})};ui.draft.touched=true;drawSheet()},
   sound(){ui.sound=!ui.sound;keep();play.tick();drawSheet()},
   'del-kid':id=>openSheet('del',{col:'kids',id}),
   'del-reward':id=>openSheet('del',{col:'rewards',id}),
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled)DO[b.dataset.do]?.(b.dataset.id,b)});
-document.addEventListener('input',e=>{if(e.target.dataset.f&&ui.draft)ui.draft[e.target.dataset.f]=e.target.value});
+document.addEventListener('input',e=>{if(e.target.dataset.f&&ui.draft){ui.draft[e.target.dataset.f]=e.target.value;ui.draft.touched=true}});
 document.addEventListener('submit',e=>{
   e.preventDefault();e.target.id==='join'?join($('fcode').value):submit();
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('party').hidden)unparty();else if(ui.sheet)closeSheet()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('party').hidden)unparty();else if(ui.sheet)shut()}});
+document.addEventListener('touchstart',()=>{},{passive:true}); // iPhone 要有這個，按下去才會變色
 
 /* ───────── 建立新的一家、輸入家庭碼 ─────────
    新的家庭碼先在手機產生、記住，再請伺服器開。沒收到回覆就用同一組再按一次，伺服器認得，不會多開一家。 */
