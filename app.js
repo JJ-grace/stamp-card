@@ -488,9 +488,9 @@ function openSheet(name,id){
 }
 /* 設定和從它打開的每一頁（flow）是同一個抽屜：上緣和 ✕ 不動，只有內容左右滑。
    其他畫面（開新卡、剛建好的家庭碼）各自從下面升起來。 */
-const LIST=['set','rewards','more'];                                  // 沒有東西要存的畫面
-const UP={rewards:'set',more:'set',reward:'rewards',kid:'set'};       // 往回一層是哪裡
-const DEEP={set:1,rewards:2,more:2,kid:2,reward:3};
+const LIST=['set','rewards'];                                         // 沒有東西要存的畫面
+const UP={rewards:'set',reward:'rewards',kid:'set'};                  // 往回一層是哪裡
+const DEEP={set:1,rewards:2,kid:2,reward:3};
 let tops={},deep=0;                                                   // 每一頁捲到哪裡、現在第幾層
 function depth(){ // 0 = 沒有打開東西；手機的「返回」一次退一層
   const n=ui.sheet,d=ui.draft;
@@ -544,13 +544,14 @@ function closeSheet(slow,y=0){
 const press=on=>`aria-pressed="${!!on}"`;
 const gifts=d=>`<div class="tiles">${GIFTS.map(g=>`<button type="button" class="tile" data-do="gift" data-id="${g.id}" ${press(g.id===d.icon)}>${pic('g-'+g.id)}${g.name}</button>`).join('')}</div><label for="rname">獎品名字</label><input id="rname" data-f="name" maxlength="14" value="${esc(d.name)}" autocomplete="off" enterkeyhint="done">`;
 const line=(act,id,icon,text,sub='')=>`<button type="button" class="row" data-do="${act}" data-id="${id}">${icon}<span>${esc(text)}</span>${sub?`<small>${sub}</small>`:''}${act!=='kid'&&act!=='reward'?ico('more').replace('<svg','<svg class="go"'):id?'<u>修改</u>':''}</button>`;
+const twoLine=(act,text,sub)=>`<button type="button" class="row two" data-do="${act}"><span>${text}<small>${sub}</small></span>${ico('more').replace('<svg','<svg class="go"')}</button>`;
 const addRow=(act,text)=>line(act,'',ico('plus').replace('<svg','<svg class="add"'),text);
 const delRow=(name,what,id)=>`<button type="button" class="row del" data-do="del-${what}" data-id="${id}"><span>刪除${esc(name)}</span>${ico('more').replace('<svg','<svg class="go"')}</button>`;
 const SHEETS={
   kid(d){
     const used=alive('kids').filter(x=>x.id!==d.id).map(x=>x.fruit),left=FRUITS.some(f=>!used.includes(f.id));
     return[d.id?'修改小朋友':'新增小朋友',`<h3>選一個水果當代表</h3><div class="tiles">${FRUITS.map(f=>`<button type="button" class="tile" style="background:${f.bg}" data-do="fruit" data-id="${f.id}" ${press(f.id===d.fruit)} ${left&&used.includes(f.id)?'disabled':''}>${pic('f-'+f.id)}${f.name}</button>`).join('')}</div>
-    <label for="kname">小名或代號，不填就叫水果的名字</label><input id="kname" data-f="name" maxlength="10" value="${esc(d.name)}" placeholder="${FR[d.fruit].name}" autocomplete="off" enterkeyhint="done">${d.id?delRow(S.kids[d.id].name,'kid',d.id):''}`,d.id?'存好':'新增',pic('f-'+d.fruit)];
+    <label for="kname">小名或代號<small>不填就叫水果的名字</small></label><input id="kname" data-f="name" maxlength="10" value="${esc(d.name)}" placeholder="${FR[d.fruit].name}" autocomplete="off" enterkeyhint="done">${d.id?delRow(S.kids[d.id].name,'kid',d.id):''}`,d.id?'存好':'新增',pic('f-'+d.fruit)];
   },
   card(d){
     const k=S.kids[d.kid],c=k.card,n=c?.stamps.length||0,locked=STAMPS.filter(s=>!isOpen(k,s.id)),tab=locked.length?d.tab:'r',p=d.picks[tab]||{};
@@ -566,19 +567,14 @@ const SHEETS={
   reward(d){return[d.id?'修改獎品':'新增獎品',`<h3>選一個圖</h3>${gifts(d)}<p class="note">${d.id?'已經開好的卡不會跟著變。':'加到清單後，開新卡時就能選。'}</p>${d.id?delRow(S.rewards[d.id].name,'reward',d.id):''}`,d.id?'存好':d.icon?'新增':'先選圖',d.icon?pic('g-'+d.icon):'',!d.icon]},
   set(){
     const c=codeOf(KEY),n=alive('rewards').length;
-    return['設定',`<h3>家庭碼</h3>${c?`<div class="code"><span>${showCode(c)}</span></div><button type="button" class="big" style="width:100%" data-do="copy" data-id="${c}">複製家庭碼和網址</button>
-    <p class="note">有這組碼就能蓋章，只給家人。</p>`:'<p>你家還沒有家庭碼，請跟做這個網站的人說一聲。</p>'}
+    return['設定',`<h3>家庭碼${c?'<small>有這組碼就能蓋章，只給家人</small>':''}</h3>${c?`<div class="code"><span>${showCode(c)}</span></div><button type="button" class="big" style="width:100%" data-do="copy" data-id="${c}">複製家庭碼和網址</button>`:'<p>你家還沒有家庭碼，請跟做這個網站的人說一聲。</p>'}
     <h3>小朋友</h3>${alive('kids').map(k=>line('kid',k.id,pic('f-'+k.fruit),k.name)).join('')}${addRow('kid','新增小朋友')}
     <div class="gap"></div>${line('rewards','','','獎品清單',n?n+' 個':'還沒有')}
     <button type="button" class="row" role="switch" aria-checked="${ui.sound}" data-do="sound"><span>聲音</span><i class="sw"></i></button>
-    ${line('more','','','更多','主畫面、分享、換一家')}`,'','']; // 改了就生效，不用儲存：按 ✕ 或點外面關掉
+    ${twoLine('tell','分享給別的家庭','只傳網址，不會傳出你家的家庭碼')}
+    ${fams().length?twoLine('switch','換一家','看另一家的卡，或建立新的'):''}`,'','']; // 改了就生效，不用儲存：按 ✕ 或點外面關掉
   },
   rewards(){const rs=alive('rewards');return['獎品清單',`<p class="lead">${rs.length?'這些是開新卡時可以選的獎品。':'這裡放開新卡時可以選的獎品。'}</p>${rs.map(r=>line('reward',r.id,pic('g-'+r.icon),r.name)).join('')}${addRow('reward','新增獎品')}`,'','']},
-  more(){return['更多',`<h3>加入主畫面</h3><p class="note">加了就能像 App 一樣打開。在瀏覽器按分享，選「加入主畫面」。第一次從主畫面打開，可能要再輸入一次家庭碼。</p>
-    <h3>分享給別的家庭</h3><button type="button" class="big alt" style="width:100%" data-do="tell">分享這個網站</button><p class="note">對方會有自己的家庭碼，看不到你家的章。</p>
-    ${fams().length?'<h3>換一家</h3><p class="note">這支手機要看另一家的卡，才會用到。</p><button type="button" class="link" style="padding:0" data-do="switch">換一家，或建立新的集章卡</button>':''}
-    <h3>沒有聲音的時候</h3><p class="note">聲音開著卻沒聲音，看看手機是不是靜音。</p>
-    <h3>資料放在哪裡</h3><p class="note">${storeNote}</p>`,'','']},
   del(d){const x=S[d.col][d.id];return[`刪除${x.name}？`,`<p>${d.col==='kids'?`${esc(x.name)}的卡片和章會一起刪掉。`:'開新卡時就選不到了。已經開好的卡不會變。'}</p><button type="button" class="big alt keep" data-do="back">不要刪</button>`,'刪除',pic(d.col==='kids'?'f-'+x.fruit:'g-'+x.icon)]},
   text(d){return['自己複製一下',`<p>這個瀏覽器不讓網頁直接複製。長按下面的字，選「全選」再按「拷貝」。</p><textarea id="plain" rows="8" readonly>${esc(d.text)}</textarea>`,'好了','']},
   tip(){
@@ -723,7 +719,7 @@ async function send(url,msg){
   return copy(url,msg);
 }
 const DO={
-  kid:id=>openSheet('kid',id),card:()=>ready&&openSheet('card'),set:()=>openSheet('set'),reward:id=>openSheet('reward',id),rewards:()=>openSheet('rewards'),more:()=>openSheet('more'),back:()=>goBack(),close:()=>shut(),
+  kid:id=>openSheet('kid',id),card:()=>ready&&openSheet('card'),set:()=>openSheet('set'),reward:id=>openSheet('reward',id),rewards:()=>openSheet('rewards'),back:()=>goBack(),close:()=>shut(),
   pick(id){if(acting)return;ui.kid=id;keep();play.tick();$('toast').hidden=true;draw()},
   pat(id){if(acting)return;ui.pat[ui.kid]=id;keep();play.tick();draw()},
   locked:id=>toast(`開卡時選「${ST[id].name}」當獎品，集滿就能用`),

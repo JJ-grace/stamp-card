@@ -113,18 +113,18 @@ svg{display:block}
 #sheet.flow .pg{position:absolute;inset:0}
 .pg.over{z-index:1;box-shadow:-6px 0 18px rgba(0,0,0,.14)}
 /* 設定：兩個小朋友時一頁看完 */
-.at-set .bd{padding-bottom:20px}
-.at-set h3{margin:12px 0 4px!important}
-.at-set h3:first-child{margin-top:4px!important}
-.at-set .code{padding:8px;margin-bottom:8px}
-.at-set .big{min-height:56px;font-size:23px}
-.at-set .note{margin-top:12px}
-.at-set .gap{height:6px}
-.at-more h3+.note{margin-top:0}
-.at-reward h3{margin:4px 0 6px!important}
-.at-reward .tile{min-height:74px;padding:6px 4px}
-.at-rewards .lead{padding:4px 0 8px}
-.at-reward .note{margin-top:8px}
+.at-set .bd{padding-bottom:8px}
+#sheet .at-set h3{margin:20px 0 2px}
+#sheet .at-set h3:first-child{margin:4px 0 6px}
+.at-set .code{padding:6px 8px;margin-bottom:8px}
+.at-set .big{min-height:52px;font-size:22px}
+.at-set .gap{height:12px}
+.at-set button.row{min-height:clamp(44px,7vh,52px)}
+.at-set button.row.two{min-height:50px}
+#sheet .at-reward h3{margin-top:4px}
+.at-reward .tile{min-height:72px;padding:6px 4px}
+#sheet .at-reward label{margin-top:10px}
+.at-reward .bd{padding-bottom:2px}
 .at-reward .row.del{margin-top:2px}
 .at-del footer .big{background:#b3261e;box-shadow:0 5px 0 #7c1712}
 /* 按下去看得出來 */
@@ -139,9 +139,17 @@ button.row:active{background:var(--soft);box-shadow:-18px 0 0 var(--soft),18px 0
 #sheet header .ic:empty{display:none}
 #sheet header svg{width:42px;height:42px}
 #sheet header .round svg{width:24px;height:24px}
-#sheet h2{flex:1;font-size:26px;line-height:1.2;user-select:none;-webkit-user-select:none}
-#sheet h3{font-size:18px;margin:18px 0 8px}
-#sheet h3 small{font-size:14px;opacity:.8;margin-left:8px}
+/* 字分四級：頁名 27、段落標題 20（都用描邊加粗，每支手機一樣粗）、內容 17、說明 14 而且淺一點 */
+#sheet{--dim:color-mix(in srgb,var(--deep) 75%,#fff)}
+#sheet h2,#sheet h3,#sheet label{-webkit-text-stroke:.6px currentColor}
+#sheet h2{flex:1;font-size:min(27px,7.2vw);line-height:1.2;user-select:none;-webkit-user-select:none}
+#sheet h3,#sheet label{font-size:20px;line-height:1.3;margin:22px 0 8px}
+#sheet h3:first-child{margin-top:6px}
+#sheet small,#sheet .note,#sheet .lead{font-size:14px;line-height:1.4;color:var(--dim);opacity:1;-webkit-text-stroke:0}
+#sheet h3 small,#sheet label small{margin-left:10px;display:inline-block}
+#sheet .note{margin-top:8px}
+#sheet .lead{font-size:16px;padding:2px 0 8px}
+.two span small{display:block}
 .bd{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 18px 16px}
 #sheet footer{flex:none;padding:10px 18px 16px;display:flex}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
@@ -212,6 +220,6 @@ button.row{width:100%;min-height:48px;text-align:left}
 <div id="toast" role="status" hidden></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
